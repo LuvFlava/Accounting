@@ -39,6 +39,19 @@ html.auth-pending body::before {
   visibility: visible;
 }
 
+html[data-demo-unavailable="true"] body > :not(.auth-error) {
+  display: none !important;
+}
+
+.demo-mode-banner {
+  padding: 10px 24px;
+  background: #fff3cd;
+  color: #664d03;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
 html[data-theme="dark"].auth-pending body::after {
   background: #171b24;
 }

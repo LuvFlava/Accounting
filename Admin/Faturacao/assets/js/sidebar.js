@@ -16,6 +16,7 @@ const departments = [
 const currentDepartment = isAdminRootPage
     ? { folder: "Admin", name: "Administração", mark: "A" }
     : departments.find((department) => department.folder === currentFolder) || departments[0];
+const companyName = window.finoraAuth?.isDemo ? "Empresa de demonstração" : "St. Andrews";
 const departmentPages = {
     Contabilidade: [
         ["dashboard", "Dashboard", "dashboard.html", "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"],
@@ -87,16 +88,16 @@ if (sidebar && dashboardShell) {
         </div>
 
         <div class="company-menu">
-          <button class="company-switcher" id="companySwitcher" type="button" aria-label="Empresa atual: St. Andrews" aria-haspopup="menu" aria-expanded="false" aria-controls="companyMenu">
+          <button class="company-switcher" id="companySwitcher" type="button" aria-label="Empresa atual: ${companyName}" aria-haspopup="menu" aria-expanded="false" aria-controls="companyMenu">
             <span class="company-monogram">STA</span>
-            <span class="company-info"><strong>St. Andrews</strong><small>Empresa de Faturação</small></span>
+            <span class="company-info"><strong>${companyName}</strong><small>Empresa de Faturação</small></span>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
           </button>
           <div class="company-dropdown" id="companyMenu" role="menu" hidden>
             <p class="company-dropdown-label">Empresa seleccionada</p>
             <button class="company-option is-selected" type="button" role="menuitemradio" aria-checked="true">
               <span class="company-monogram">STA</span>
-              <span class="company-info"><strong>St. Andrews</strong><small>Empresa de Faturação</small></span>
+              <span class="company-info"><strong>${companyName}</strong><small>Empresa de Faturação</small></span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
             </button>
             <div class="company-dropdown-divider"></div>

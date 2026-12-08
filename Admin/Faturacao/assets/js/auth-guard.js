@@ -33,6 +33,12 @@
     "logistica", "agt", "relatorios", "workflow", "utilizadores", "utilizadores-clientes",
     "empresas",
   ];
+  const demoRequested = new URLSearchParams(window.location.search).get("demo") === "1";
+  const demoAppPath = window.location.pathname.toLocaleLowerCase().includes("/admin/");
+  const localDemoHosts = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+  const isLocalDemo = demoRequested && demoAppPath
+    && (window.location.protocol === "file:"
+      || localDemoHosts.has(window.location.hostname.toLocaleLowerCase()));
   let navigationObserver;
 
   function hasPermission(user, permission) {
@@ -123,7 +129,79 @@
     });
   }
 
+  function showDemoBanner() {
+    let banner = document.getElementById("demoModeBanner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "demoModeBanner";
+      banner.className = "demo-mode-banner";
+      banner.setAttribute("role", "status");
+      banner.textContent = "Modo de demonstração local — dados fictícios; as alterações não são guardadas.";
+      const host = document.querySelector(".dashboard-main, .department-main, .page-content, main");
+      (host || document.body).prepend(banner);
+    }
+    banner.hidden = false;
+  }
+
+  function keepDemoNavigationLocal() {
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element)) return;
+      const link = event.target.closest("a[href]");
+      if (!link || link.download || (link.target && link.target !== "_self")) return;
+      const destination = new URL(link.href, window.location.href);
+      if (destination.origin !== window.location.origin
+        || !destination.pathname.toLocaleLowerCase().includes("/admin/")) return;
+      destination.searchParams.set("demo", "1");
+      link.href = destination.href;
+    }, true);
+  }
+
   async function loadSession() {
+    if (demoRequested && demoAppPath) {
+      if (!isLocalDemo) {
+        document.documentElement.dataset.demoUnavailable = "true";
+        document.documentElement.classList.remove("auth-pending");
+        const message = document.createElement("main");
+        message.className = "auth-error";
+        message.setAttribute("role", "alert");
+        const title = document.createElement("h1");
+        title.textContent = "Modo de demonstração indisponível";
+        const detail = document.createElement("p");
+        detail.textContent = "A demonstração só pode ser aberta localmente.";
+        message.append(title, detail);
+        document.body.append(message);
+        return null;
+      }
+
+      const permissions = [...new Set([
+        ...Object.values(pageRoutes).map(([permission]) => permission),
+        "portal.view",
+      ])];
+      const isClientPortal = window.location.pathname.toLocaleLowerCase()
+        .endsWith("/client-portal.html");
+      const user = {
+        id: 0,
+        fullName: "Demonstração local",
+        email: "demo@example.invalid",
+        profileName: "Modo de demonstração",
+        clientId: isClientPortal ? 1 : null,
+        permissions,
+      };
+      window.finoraAuth.user = user;
+      document.documentElement.dataset.demoMode = "true";
+      showDemoBanner();
+      keepDemoNavigationLocal();
+      document.querySelectorAll(".company-info strong").forEach((node) => {
+        node.textContent = "Empresa de demonstração";
+      });
+      document.getElementById("companySwitcher")
+        ?.setAttribute("aria-label", "Empresa atual: Empresa de demonstração");
+      updateNavigation(user);
+      updateIdentity(user);
+      document.documentElement.classList.remove("auth-pending");
+      return user;
+    }
+
     try {
       const payload = await window.finoraApi.request("/auth/me");
       const user = payload.user;
@@ -179,16 +257,22 @@
     }
   }
 
-  const ready = loadSession();
   window.finoraAuth = {
-    ready,
+    isDemo: isLocalDemo,
+    isDemoUnavailable: demoRequested && demoAppPath && !isLocalDemo,
+    ready: null,
     user: null,
     applyPermissions: applyRouteVisibility,
     logout: async () => {
+      if (isLocalDemo) {
+        window.location.replace(loginUrl(false));
+        return;
+      }
       await window.finoraApi.request("/auth/logout", { method: "POST" });
       window.location.replace(loginUrl(false));
     },
   };
+  window.finoraAuth.ready = loadSession();
 
   window.addEventListener("pagehide", (event) => {
     if (event.persisted) document.documentElement.classList.add("auth-pending");

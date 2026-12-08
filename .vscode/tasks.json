@@ -38,6 +38,28 @@
         "reveal": "always",
         "panel": "dedicated"
       }
+    },
+    {
+      "label": "Finora Microsoft SQL: restaurar",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "restore",
+        "${workspaceFolder}/Backend/Microsoft/Finora.Microsoft.Api.csproj"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Finora Microsoft SQL: compilar",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/Backend/Microsoft/Finora.Microsoft.Api.csproj",
+        "--no-restore"
+      ],
+      "dependsOn": "Finora Microsoft SQL: restaurar",
+      "problemMatcher": "$msCompile"
     }
   ]
 }

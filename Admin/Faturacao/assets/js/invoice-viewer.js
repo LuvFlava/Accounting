@@ -45,6 +45,7 @@
 
     function createInvoicePreview(invoice) {
         const amount = htmlSafeText(invoice.amount || "Nao indicado");
+        const companyName = window.finoraAuth?.isDemo ? "Empresa de demonstração" : "St. Andrews";
         return `
             <!doctype html>
             <html lang="pt">
@@ -92,7 +93,7 @@
                         </div>
                         <div>
                             <p class="label">DETALHES DA FACTURA</p>
-                            <p class="detail-value"><strong>Empresa:</strong> St. Andrews</p>
+                            <p class="detail-value"><strong>Empresa:</strong> ${htmlSafeText(companyName)}</p>
                             <p class="detail-value"><strong>Estado:</strong> ${htmlSafeText(invoice.status)}</p>
                             <p class="detail-value"><strong>Vencimento:</strong> ${htmlSafeText(invoice.dueDate)}</p>
                         </div>
@@ -118,12 +119,13 @@
 
     function createInvoicePdf(invoice) {
         const amount = invoice.amount || "Nao indicado";
+        const companyName = window.finoraAuth?.isDemo ? "Empresa de demonstração" : "St. Andrews";
         const lines = [
             { text: "FINORA", size: 23, x: 48, y: 798, color: "1 1 1" },
             { text: "FACTURA", size: 13, x: 438, y: 799, color: "1 1 1" },
             { text: "DOCUMENTO DE DEMONSTRACAO", size: 8, x: 48, y: 778, color: "0.78 0.86 0.93" },
             { text: invoice.number, size: 11, x: 438, y: 778, color: "1 1 1" },
-            { text: "ST. ANDREWS", size: 9, x: 48, y: 735, color: "0.04 0.18 0.32" },
+            { text: pdfSafeText(companyName).toLocaleUpperCase(), size: 9, x: 48, y: 735, color: "0.04 0.18 0.32" },
             { text: "FACTURAR A", size: 8, x: 48, y: 691, color: "0.39 0.44 0.51" },
             { text: invoice.clientName, size: 14, x: 48, y: 671, color: "0.10 0.15 0.22" },
             { text: invoice.email || "Nao indicado", size: 9, x: 48, y: 653, color: "0.39 0.44 0.51" },

@@ -63,9 +63,10 @@ a:hover {
 
 .brand {
     display: flex;
+    align-self: flex-start;
     align-items: center;
     gap: 10px;
-    margin-left: 8px;
+    margin-left: 0;
     font-size: 30px;
     font-weight: 750;
 }
@@ -73,14 +74,22 @@ a:hover {
     text-decoration: none;
 }
 
+.brand-divider {
+    color: var(--white);
+    font-size: 48px;
+    font-weight: 300;
+    line-height: 1;
+    opacity: 0.75;
+}
+
 .brand-icon {
-    width: 60px;
-    height: 60px;
+    width: 104px;
+    height: 104px;
     object-fit: contain;
 }
 
 .brand-wordmark {
-    width: 112px;
+    width: 180px;
     height: auto;
     object-fit: contain;
     filter: brightness(0) invert(1);

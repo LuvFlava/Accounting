@@ -9,6 +9,18 @@
       "program": "${workspaceFolder}/Backend/bin/Debug/net10.0/Finora.Api.dll",
       "cwd": "${workspaceFolder}/Backend",
       "stopAtEntry": false
+    },
+    {
+      "name": "Finora Microsoft SQL API",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Finora Microsoft SQL: compilar",
+      "program": "${workspaceFolder}/Backend/Microsoft/bin/Debug/net10.0/Finora.Microsoft.Api.dll",
+      "cwd": "${workspaceFolder}/Backend/Microsoft",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "stopAtEntry": false
     }
   ]
 }

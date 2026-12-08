@@ -2963,6 +2963,11 @@
     if (!host) return;
 
     const controlBar = makeControls(Boolean(topbar));
+    if (window.finoraAuth?.isDemo) {
+      controlBar.querySelector(".finora-user")?.remove();
+      controlBar.querySelector(".finora-user-menu")?.remove();
+      controlBar.querySelector(".finora-divider")?.remove();
+    }
     if (topbar) {
       topbar.querySelectorAll(".notification-button, .top-avatar, .topbar-divider").forEach((el) => el.remove());
       topbar.append(controlBar);
@@ -3075,7 +3080,9 @@
       userCard.querySelector(".finora-user-heading span:nth-child(3)").textContent = user.email;
     });
 
-    if (topbar) loadNotifications(controlBar);
+    if (topbar && !window.finoraAuth?.isDemo && !window.finoraAuth?.isDemoUnavailable) {
+      loadNotifications(controlBar);
+    }
     translate(language);
   }
 

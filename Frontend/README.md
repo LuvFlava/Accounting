@@ -27,4 +27,4 @@ npm run build
 npm test
 ```
 
-O build de produção é escrito em `dist/Frontend/`.
+O build de produção é escrito em `dist/Frontend/browser/`.
