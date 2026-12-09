@@ -33,7 +33,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 9h1m3 0h1m3 0h1m-8 3h1m3 0h1m3 0h1M8 15h8" /></svg>
             </button>
             <button class="button button-secondary" id="cancelWorkflowButton" type="button">Voltar</button>
-            <button class="button button-primary" id="saveWorkflowButton" type="button">Guardar workflow</button>
+            <button class="button button-primary" id="saveWorkflowButton" data-requires-permission="workflows.manage" type="button">Guardar workflow</button>
           </div>
         </header>
 
@@ -112,7 +112,7 @@
               </div>
 
               <div class="workflow-controls-bottom-right">
-                <button class="workflow-play-button" id="testWorkflowButton" type="button">
+                <button class="workflow-play-button" id="testWorkflowButton" data-requires-permission="workflows.manage" type="button">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z" /></svg>
                   Testar workflow
                 </button>

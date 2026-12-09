@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-AO" class="auth-pending">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Consulte o histórico de actividade da sua empresa na Finora." />
+    <title>Histórico | Finora</title>
+    <link rel="icon" type="image/png" href="../../Login/assets/finora-logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/dashboard.css" />
+    <link rel="stylesheet" href="../../Assets/app-controls.css" />
+    <script src="../../Assets/auth-client.js" defer></script>
+    <script src="assets/js/auth-guard.js" defer></script>
+    <script src="../../Assets/app-controls.js" defer></script>
+    <script src="assets/js/sidebar.js" defer></script>
+    <script src="assets/js/history.js" defer></script>
+  </head>
+  <body>
+    <div class="dashboard-shell history-page">
+      <aside class="sidebar" id="sidebar"></aside>
+      <div class="dashboard-main">
+        <header class="topbar">
+          <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Abrir menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+          <div class="breadcrumbs"><a href="dashboard.html">Faturação</a><span class="crumb-separator">›</span><strong>Histórico</strong></div>
+        </header>
+        <main class="page-content">
+          <section class="page-heading">
+            <div>
+              <div class="page-title-line"><h1>Histórico de actividade</h1></div>
+              <p>Consulte as alterações e actividades registadas para a sua empresa.</p>
+            </div>
+          </section>
+          <section class="history-content" aria-label="Histórico da actividade da empresa">
+            <p class="history-demo-note" id="historyDemoNote" hidden>Dados de demonstração — não correspondem a actividade real.</p>
+            <p class="history-scope-note">São registadas alterações suportadas pela aplicação e actividades de workflow. O histórico começa nesta versão; eventos anteriores e operações ainda não ligadas ao servidor não são reconstruídos. Guardamos metadados, nunca conteúdo dos registos ou credenciais.</p>
+            <div class="history-toolbar">
+              <label class="history-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+                <input id="historySearch" type="search" placeholder="Pesquisar por utilizador ou actividade" aria-label="Pesquisar histórico" />
+              </label>
+            </div>
+            <p class="history-status" id="historyStatus" role="status">A carregar histórico…</p>
+            <div class="history-list" id="historyList" aria-live="polite"></div>
+            <p class="history-empty" id="historyEmpty" hidden>Ainda não existem actividades registadas.</p>
+            <button class="button button-secondary history-load-more" id="historyLoadMore" type="button" hidden>Carregar mais</button>
+            <div class="history-error" id="historyError" role="alert" hidden>
+              <span id="historyErrorMessage"></span>
+              <button class="button button-secondary" id="historyRetry" type="button">Tentar novamente</button>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

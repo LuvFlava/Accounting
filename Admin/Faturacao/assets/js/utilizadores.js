@@ -45,6 +45,7 @@ const permissionLabels = {
     "agt.view": "Consultar AGT",
     "agt.manage": "Gerir AGT",
     "reports.view": "Consultar relatórios",
+    "history.view": "Consultar histórico de actividade",
     "workflows.view": "Consultar workflows",
     "workflows.manage": "Gerir workflows",
     "users.view": "Consultar utilizadores da empresa",
@@ -60,7 +61,7 @@ const permissionGroups = [
     { title: "Clientes e produtos", codes: ["clients.view", "clients.manage", "products.view", "products.manage"] },
     { title: "Empresa e utilizadores", codes: ["companies.view", "companies.manage", "users.view", "users.manage", "profiles.manage"] },
     { title: "Operações", codes: ["subscriptions.view", "subscriptions.manage", "logistics.view", "logistics.manage", "agt.view", "agt.manage"] },
-    { title: "Relatórios e workflows", codes: ["reports.view", "workflows.view", "workflows.manage"] },
+    { title: "Relatórios e workflows", codes: ["reports.view", "history.view", "workflows.view", "workflows.manage"] },
     { title: "Acessos do portal de clientes", codes: ["client_users.view", "client_users.manage"] },
 ];
 let users = [];

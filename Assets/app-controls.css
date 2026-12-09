@@ -483,6 +483,22 @@ html[data-theme="dark"] .page-transition-loader {
   text-decoration: none;
 }
 
+.finora-notifications-link {
+  display: block;
+  margin-top: 8px;
+  padding: 10px 4px 2px;
+  border-top: 1px solid #e6e9ef;
+  color: #3453bd;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.finora-notifications-link:hover {
+  text-decoration: underline;
+}
+
 .finora-user-heading {
   display: grid;
   gap: 4px;

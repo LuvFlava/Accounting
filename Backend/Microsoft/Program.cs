@@ -159,7 +159,20 @@ api.AddEndpointFilter(async (context, next) =>
             new { error = new { code = "csrf_validation_failed", message = "The request could not be verified." } },
             statusCode: StatusCodes.Status403Forbidden);
 
-    return await next(context);
+    var response = await next(context);
+    var responseStatus = response is IStatusCodeHttpResult statusResult
+        ? statusResult.StatusCode ?? StatusCodes.Status200OK
+        : StatusCodes.Status200OK;
+    if (responseStatus is >= 200 and < 300
+        && (method is "POST" or "PUT" or "PATCH" or "DELETE")
+        && TryGetHistoryResource(path, out var resourceType, out var resourceId))
+    {
+        await RecordHistoryEventAsync(
+            connectionString, user, GetHistoryAction(method), resourceType, resourceId,
+            httpContext.RequestAborted);
+    }
+
+    return response;
 });
 
 api.MapGet("/health", () => Results.Ok(new { status = "ok", service = "finora-microsoft-sql-api" }));
@@ -184,6 +197,97 @@ api.MapGet("/health/ready", async (ILogger<Program> logger) =>
 });
 
 api.MapAccountEndpoints();
+
+api.MapGet("/history", async (
+    HttpRequest request,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
+{
+    var takeText = request.Query["take"].FirstOrDefault();
+    var take = string.IsNullOrWhiteSpace(takeText) ? 50 : int.TryParse(takeText, out var parsedTake)
+        ? parsedTake
+        : 0;
+    if (take is < 1 or > 100)
+        return Invalid("take", "take must be an integer from 1 to 100.");
+
+    var beforeText = request.Query["before"].FirstOrDefault();
+    long? beforeId = null;
+    if (beforeText is not null)
+    {
+        if (!long.TryParse(beforeText, out var parsedBefore) || parsedBefore < 1)
+            return Invalid("before", "before must be a positive history ID.");
+        beforeId = parsedBefore;
+    }
+
+    var user = AccountEndpoints.GetAuthenticatedUser(httpContext);
+    await using var connection = await OpenConnectionAsync(connectionString);
+    await using var command = new SqlCommand("""
+        SELECT TOP (@limit) history_id, actor_user_id, actor_name, action, resource_type,
+               resource_id, result, occurred_at
+        FROM history_events
+        WHERE company_id = @companyId
+          AND (@beforeId IS NULL OR history_id < @beforeId)
+        ORDER BY history_id DESC;
+        """, connection);
+    command.Parameters.AddWithValue("@companyId", user.CompanyId);
+    command.Parameters.AddWithValue("@beforeId", beforeId.HasValue ? beforeId.Value : DBNull.Value);
+    command.Parameters.AddWithValue("@limit", take + 1);
+    await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+    var events = new List<HistoryEventResponse>();
+    while (await reader.ReadAsync(cancellationToken))
+    {
+        events.Add(new HistoryEventResponse(
+            reader.GetInt64(0),
+            reader.IsDBNull(1) ? null : reader.GetInt32(1),
+            reader.GetString(2),
+            reader.GetString(3),
+            reader.GetString(4),
+            NullableString(reader, 5),
+            reader.GetString(6),
+            DateTime.SpecifyKind(reader.GetDateTime(7), DateTimeKind.Utc)));
+    }
+
+    var hasMore = events.Count > take;
+    if (hasMore) events.RemoveAt(events.Count - 1);
+    return Results.Ok(new
+    {
+        data = events,
+        hasMore,
+        nextCursor = hasMore && events.Count > 0 ? (long?)events[^1].Id : null
+    });
+});
+
+api.MapPost("/history/workflows", async (
+    HistoryWorkflowInput input,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
+{
+    if (input.Action is not (
+        "workflow.created" or "workflow.updated" or "workflow.activated" or
+        "workflow.paused" or "workflow.deleted" or "workflow.tested" or
+        "workflow.executed" or "workflow.task.completed"))
+        return Invalid("action", "The workflow history action is invalid.");
+    if (!RequiredText(input.ResourceId, 100, out var resourceId))
+        return Invalid("resourceId", "resourceId is required and must be 100 characters or fewer.");
+
+    var user = AccountEndpoints.GetAuthenticatedUser(httpContext);
+    var resourceType = input.Action == "workflow.task.completed" ? "workflow_tasks" : "workflows";
+    await using var connection = await OpenConnectionAsync(connectionString);
+    await using var command = new SqlCommand("""
+        INSERT INTO history_events
+            (company_id, actor_user_id, actor_name, action, resource_type, resource_id, result)
+        VALUES
+            (@companyId, @actorUserId, @actorName, @action, @resourceType, @resourceId, N'success');
+        """, connection);
+    command.Parameters.AddWithValue("@companyId", user.CompanyId);
+    command.Parameters.AddWithValue("@actorUserId", user.Id);
+    command.Parameters.AddWithValue("@actorName", user.FullName);
+    command.Parameters.AddWithValue("@action", input.Action);
+    command.Parameters.AddWithValue("@resourceType", resourceType);
+    command.Parameters.AddWithValue("@resourceId", resourceId);
+    await command.ExecuteNonQueryAsync(cancellationToken);
+    return Results.StatusCode(StatusCodes.Status201Created);
+});
 
 api.MapGet("/companies", async (HttpContext httpContext) =>
 {
@@ -605,6 +709,10 @@ static string? GetRequiredPermission(string method, string path)
 {
     var isRead = method is "GET" or "HEAD";
     var action = isRead ? "view" : "manage";
+    if (path.StartsWith("/api/v1/history/workflows", StringComparison.Ordinal))
+        return "workflows.manage";
+    if (path.StartsWith("/api/v1/history", StringComparison.Ordinal))
+        return "history.view";
     if (path.StartsWith("/api/v1/portal", StringComparison.Ordinal))
         return "portal.view";
     if (path.StartsWith("/api/v1/client-users/clients", StringComparison.Ordinal))
@@ -625,6 +733,48 @@ static string? GetRequiredPermission(string method, string path)
     if (path.StartsWith("/api/v1/invoices", StringComparison.Ordinal))
         return $"invoices.{action}";
     return null;
+}
+
+static bool TryGetHistoryResource(
+    string path, out string resourceType, out string? resourceId)
+{
+    var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+    resourceType = segments.Length > 2 ? segments[2] : "";
+    resourceId = segments.Length > 3 ? segments[3] : null;
+    return resourceType is "companies" or "clients" or "products" or "invoices"
+        or "users" or "profiles" or "client-users";
+}
+
+static string GetHistoryAction(string method) => method switch
+{
+    "POST" => "created",
+    "PUT" or "PATCH" => "updated",
+    "DELETE" => "deleted",
+    _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unsupported history action.")
+};
+
+static async Task RecordHistoryEventAsync(
+    string connectionString,
+    AuthenticatedUser user,
+    string action,
+    string resourceType,
+    string? resourceId,
+    CancellationToken cancellationToken)
+{
+    await using var connection = await OpenConnectionAsync(connectionString);
+    await using var command = new SqlCommand("""
+        INSERT INTO history_events
+            (company_id, actor_user_id, actor_name, action, resource_type, resource_id, result)
+        VALUES
+            (@companyId, @actorUserId, @actorName, @action, @resourceType, @resourceId, N'success');
+        """, connection);
+    command.Parameters.AddWithValue("@companyId", user.CompanyId);
+    command.Parameters.AddWithValue("@actorUserId", user.Id);
+    command.Parameters.AddWithValue("@actorName", user.FullName);
+    command.Parameters.AddWithValue("@action", action);
+    command.Parameters.AddWithValue("@resourceType", resourceType);
+    AddNullable(command, "resourceId", SqlDbType.NVarChar, resourceId);
+    await command.ExecuteNonQueryAsync(cancellationToken);
 }
 
 static string? NullableString(SqlDataReader reader, int ordinal) =>
@@ -720,3 +870,7 @@ record InvoiceResponse(
     DateTime DueDate, string Status, string Currency, decimal Subtotal,
     decimal TaxRate, decimal Discount, decimal Total, DateTime CreatedAt,
     List<InvoiceItemResponse> Items);
+record HistoryWorkflowInput(string? Action, string? ResourceId);
+record HistoryEventResponse(
+    long Id, int? ActorUserId, string ActorName, string Action,
+    string ResourceType, string? ResourceId, string Result, DateTime OccurredAt);

@@ -100,6 +100,7 @@
       "Total faturado": "Total invoiced",
       "Facturas recentes": "Recent invoices",
       "Ver todas as facturas": "View all invoices",
+      "Ver todas as notificações": "View all notifications",
       "Número de Factura": "Invoice number",
       "Cliente": "Client",
       "Quantia": "Amount",
@@ -339,6 +340,7 @@
       "Receita total": "Revenu total",
       "Facturas recentes": "Factures récentes",
       "Ver todas as facturas": "Voir toutes les factures",
+      "Ver todas as notificações": "Voir toutes les notifications",
       "Número de Factura": "Numéro de facture",
       "Cliente": "Client",
       "Quantia": "Montant",
@@ -582,6 +584,7 @@
       "Receita total": "总收入",
       "Facturas recentes": "最近发票",
       "Ver todas as facturas": "查看所有发票",
+      "Ver todas as notificações": "查看所有通知",
       "Número de Factura": "发票编号",
       "Cliente": "客户",
       "Quantia": "金额",
@@ -2915,6 +2918,7 @@
         <section class="finora-popover finora-notifications" id="finoraNotifications" role="dialog" aria-label="Notificações" hidden>
           <h2 data-control-label="notifications">Notificações</h2>
           <div class="finora-notification-list"><p class="finora-empty">Não existem notificações novas.</p></div>
+          <a class="finora-notifications-link" href="${new URL("../Admin/Faturacao/notifications.html", controlsScriptUrl).href}">Ver todas as notificações</a>
         </section>
       </div>` : ""}
       <button class="finora-control-button finora-theme" type="button" aria-label="Tema escuro" title="Tema escuro">
@@ -3042,7 +3046,7 @@
       closeMenus();
       menu.hidden = !opening;
       button.setAttribute("aria-expanded", String(opening));
-      otherMenu.hidden = true;
+      if (otherMenu) otherMenu.hidden = true;
     };
 
     bell?.addEventListener("click", () => toggleMenu(bell, notifications, userMenu));

@@ -333,8 +333,8 @@
         };
     }
 
-    function saveWorkflow() {
-        const saved = engine.saveWorkflow(buildValues());
+    async function saveWorkflow() {
+        const saved = await engine.saveWorkflow(buildValues());
         workflowId = saved.id;
         window.history.replaceState(null, "", `workflow-builder.html?workflow=${encodeURIComponent(workflowId)}`);
         updateStatus("Workflow guardado");
@@ -589,17 +589,17 @@
         }
     });
 
-    document.getElementById("saveWorkflowButton").addEventListener("click", () => {
+    document.getElementById("saveWorkflowButton").addEventListener("click", async () => {
         try {
-            saveWorkflow();
+            await saveWorkflow();
         } catch (error) {
             showToast(error.message);
         }
     });
-    document.getElementById("testWorkflowButton").addEventListener("click", () => {
+    document.getElementById("testWorkflowButton").addEventListener("click", async () => {
         try {
-            const saved = saveWorkflow();
-            const result = engine.runTest(saved.id);
+            const saved = await saveWorkflow();
+            const result = await engine.runTest(saved.id);
             const connected = nodes.filter((node) => edges.some((edge) => edge.from === node.id || edge.to === node.id)).length;
             updateStatus("Teste do workflow concluído");
             showToast(`Workflow testado: ${result}${connected < nodes.length ? " Alguns elementos não têm ligação." : ""}`);

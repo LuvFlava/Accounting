@@ -36,6 +36,7 @@
         button.type = "button";
         button.className = className || "button button-secondary";
         button.dataset.action = action;
+        button.dataset.requiresPermission = "workflows.manage";
         button.textContent = label;
         return button;
     }
@@ -192,7 +193,7 @@
         return engine.getState().workflows.find((workflow) => workflow.id === id);
     }
 
-    function handleWorkflowAction(action, id) {
+    async function handleWorkflowAction(action, id) {
         const workflow = getWorkflow(id);
         if (!workflow) {
             showToast("Não foi possível encontrar este workflow.");
@@ -203,11 +204,11 @@
             if (action === "edit") {
                 openWorkflowBuilder(workflow.id);
             } else if (action === "toggle") {
-                const updated = engine.toggleWorkflow(id);
+                const updated = await engine.toggleWorkflow(id);
                 showToast(updated.enabled ? "Workflow activado." : "Workflow pausado.");
                 render();
             } else if (action === "test") {
-                const result = engine.runTest(id);
+                const result = await engine.runTest(id);
                 showToast(`Teste concluído: ${result}.`);
                 render();
             } else if (action === "delete") {
@@ -224,18 +225,18 @@
     document.getElementById("createWorkflowButton").addEventListener("click", () => openWorkflowBuilder());
     document.getElementById("createFirstWorkflow").addEventListener("click", () => openWorkflowBuilder());
 
-    workflowList.addEventListener("click", function (event) {
+    workflowList.addEventListener("click", async function (event) {
         const button = event.target.closest("[data-action]");
         const card = event.target.closest("[data-workflow-id]");
-        if (button && card) handleWorkflowAction(button.dataset.action, card.dataset.workflowId);
+        if (button && card) await handleWorkflowAction(button.dataset.action, card.dataset.workflowId);
     });
 
-    document.getElementById("workflowTasks").addEventListener("click", function (event) {
+    document.getElementById("workflowTasks").addEventListener("click", async function (event) {
         const button = event.target.closest('[data-action="complete-task"]');
         const task = button?.closest("[data-task-id]");
         if (!task) return;
         try {
-            engine.completeTask(task.dataset.taskId);
+            await engine.completeTask(task.dataset.taskId);
             render();
         } catch (error) {
             showToast(error.message);
@@ -243,10 +244,10 @@
     });
 
     document.getElementById("cancelWorkflowDelete").addEventListener("click", () => deleteDialog.close());
-    document.getElementById("confirmWorkflowDelete").addEventListener("click", function () {
+    document.getElementById("confirmWorkflowDelete").addEventListener("click", async function () {
         if (!deletingId) return;
         try {
-            engine.deleteWorkflow(deletingId);
+            await engine.deleteWorkflow(deletingId);
             deletingId = null;
             deleteDialog.close();
             showToast("Workflow eliminado.");

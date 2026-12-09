@@ -20,7 +20,7 @@
   const demoPermissions = [
     "dashboard.view", "invoices.view", "clients.view", "companies.view",
     "products.view", "payments.view", "subscriptions.view", "logistics.view",
-    "agt.view", "reports.view", "workflows.view", "users.view",
+    "agt.view", "reports.view", "history.view", "workflows.view", "users.view",
     "client_users.view", "portal.view",
   ].map((code) => ({ code, description: code }));
   const demoReadResponses = new Map([
@@ -63,6 +63,32 @@
           total: 12500,
         }],
       },
+    }],
+    ["/history", {
+      data: [
+        {
+          id: 2,
+          actorUserId: 1,
+          actorName: "Utilizador de demonstração",
+          action: "workflow.created",
+          resourceType: "workflows",
+          resourceId: "workflow-demo-2",
+          result: "success",
+          occurredAt: "2026-12-09T08:42:00Z",
+        },
+        {
+          id: 1,
+          actorUserId: 1,
+          actorName: "Utilizador de demonstração",
+          action: "created",
+          resourceType: "invoices",
+          resourceId: "DEMO-001",
+          result: "success",
+          occurredAt: "2026-12-08T15:18:00Z",
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
     }],
   ]);
 

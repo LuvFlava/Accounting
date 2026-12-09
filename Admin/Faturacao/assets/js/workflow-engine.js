@@ -40,6 +40,19 @@
         window.localStorage.setItem(storageKey, JSON.stringify(state));
     }
 
+    async function recordHistory(action, resourceId) {
+        if (window.finoraAuth?.isDemo) return;
+        try {
+            await window.finoraApi.request("/history/workflows", {
+                method: "POST",
+                body: JSON.stringify({ action, resourceId })
+            });
+        } catch (error) {
+            console.error("Finora workflow history could not be recorded.", error);
+            throw new Error(`Não foi possível registar a actividade no histórico: ${error.message}`);
+        }
+    }
+
     function createId(prefix) {
         return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     }
@@ -119,7 +132,7 @@
         return run;
     }
 
-    function saveWorkflow(values) {
+    async function saveWorkflow(values) {
         if (!values.name.trim()) throw new Error("Indique um nome para o workflow.");
         if (!validTriggers.has(values.trigger)) throw new Error("Seleccione um evento válido.");
         if (!Array.isArray(values.actions) || values.actions.length === 0) {
@@ -151,30 +164,34 @@
             state.workflows.unshift(workflow);
         }
         writeState(state);
+        await recordHistory(existing ? "workflow.updated" : "workflow.created", workflow.id);
         return workflow;
     }
 
-    function toggleWorkflow(id) {
+    async function toggleWorkflow(id) {
         const state = readState();
         const workflow = state.workflows.find((item) => item.id === id);
         if (!workflow) throw new Error("Não foi possível encontrar este workflow.");
         workflow.enabled = !workflow.enabled;
         workflow.updatedAt = new Date().toISOString();
         writeState(state);
+        await recordHistory(workflow.enabled ? "workflow.activated" : "workflow.paused", workflow.id);
         return workflow;
     }
 
-    function deleteWorkflow(id) {
+    async function deleteWorkflow(id) {
         const state = readState();
         const originalLength = state.workflows.length;
+        const workflow = state.workflows.find((item) => item.id === id);
         state.workflows = state.workflows.filter((workflow) => workflow.id !== id);
         if (state.workflows.length === originalLength) {
             throw new Error("Não foi possível encontrar este workflow.");
         }
         writeState(state);
+        await recordHistory("workflow.deleted", workflow.id);
     }
 
-    function execute(workflow, event, isTest) {
+    async function execute(workflow, event, isTest) {
         const state = readState();
         const current = state.workflows.find((item) => item.id === workflow.id);
         if (!current) throw new Error("Não foi possível encontrar este workflow.");
@@ -183,6 +200,7 @@
             if (isTest) {
                 recordRun(state, current, event, "As condições não foram cumpridas.", true);
                 writeState(state);
+                await recordHistory("workflow.tested", current.id);
             }
             return { matched: false };
         }
@@ -190,11 +208,12 @@
         const result = performActions(state, current, event, isTest);
         const run = recordRun(state, current, event, result, isTest);
         writeState(state);
+        await recordHistory(isTest ? "workflow.tested" : "workflow.executed", current.id);
         window.dispatchEvent(new CustomEvent("finora:workflow-run", { detail: run }));
         return { matched: true, result };
     }
 
-    function runTest(id) {
+    async function runTest(id) {
         const state = readState();
         const workflow = state.workflows.find((item) => item.id === id);
         if (!workflow) throw new Error("Não foi possível encontrar este workflow.");
@@ -209,11 +228,11 @@
             status: condition.type === "status_is" ? condition.value : "Pendente",
             role: condition.type === "role_is" ? condition.value : "Contabilista"
         };
-        const result = execute(workflow, event, true);
+        const result = await execute(workflow, event, true);
         return result.matched ? result.result : "As condições não foram cumpridas.";
     }
 
-    function dispatch(trigger, event) {
+    async function dispatch(trigger, event) {
         if (!validTriggers.has(trigger)) return [];
         const state = readState();
         const outcomes = [];
@@ -240,18 +259,20 @@
             );
             if (hasNewProcessedEvent) writeState(state);
         }
+        await Promise.all(outcomes.map((run) => recordHistory("workflow.executed", run.workflowId)));
         outcomes.forEach((run) => {
             window.dispatchEvent(new CustomEvent("finora:workflow-run", { detail: run }));
         });
         return outcomes;
     }
 
-    function completeTask(id) {
+    async function completeTask(id) {
         const state = readState();
         const task = state.tasks.find((item) => item.id === id);
         if (!task) throw new Error("Não foi possível encontrar esta tarefa.");
         task.completedAt = new Date().toISOString();
         writeState(state);
+        await recordHistory("workflow.task.completed", task.id);
     }
 
     window.FinoraWorkflowEngine = {

@@ -42,7 +42,7 @@ public sealed class AccountService(string connectionString) : IAccountService
         "dashboard.view", "invoices.view", "invoices.manage", "clients.view", "clients.manage",
         "companies.view", "companies.manage", "products.view", "products.manage", "payments.view",
         "payments.manage", "subscriptions.view", "subscriptions.manage", "logistics.view",
-        "logistics.manage", "agt.view", "agt.manage", "reports.view", "workflows.view",
+        "logistics.manage", "agt.view", "agt.manage", "reports.view", "history.view", "workflows.view",
         "workflows.manage", "users.view", "users.manage", "profiles.manage", "settings.view", "client_users.view",
         "client_users.manage"
     ];
@@ -67,6 +67,7 @@ public sealed class AccountService(string connectionString) : IAccountService
         new("agt.view", "View AGT submissions"),
         new("agt.manage", "Manage AGT submissions"),
         new("reports.view", "View reports"),
+        new("history.view", "View company activity history"),
         new("workflows.view", "View workflows"),
         new("workflows.manage", "Manage workflows"),
         new("users.view", "View company users"),
@@ -153,6 +154,7 @@ public sealed class AccountService(string connectionString) : IAccountService
                 "dashboard.view", "invoices.view", "invoices.manage", "clients.view", "clients.manage",
                 "companies.view", "products.view", "products.manage", "payments.view", "payments.manage",
                 "subscriptions.view", "subscriptions.manage", "logistics.view", "agt.view", "reports.view",
+                "history.view",
                 "workflows.view", "workflows.manage", "users.view", "users.manage", "profiles.manage",
                 "client_users.view", "client_users.manage"
             ], cancellationToken);

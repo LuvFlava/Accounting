@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-AO" class="auth-pending">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Acompanhe as notificações da sua faturação na Finora." />
+    <title>Notificações | Finora</title>
+    <link rel="icon" type="image/png" href="../../Login/assets/finora-logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/dashboard.css" />
+    <link rel="stylesheet" href="../../Assets/app-controls.css" />
+    <script src="../../Assets/auth-client.js" defer></script>
+    <script src="assets/js/auth-guard.js" defer></script>
+    <script src="../../Assets/app-controls.js" defer></script>
+    <script src="assets/js/sidebar.js" defer></script>
+    <script src="assets/js/notifications.js" defer></script>
+  </head>
+  <body>
+    <div class="dashboard-shell notifications-page">
+      <aside class="sidebar" id="sidebar"></aside>
+      <div class="dashboard-main">
+        <header class="topbar">
+          <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Abrir menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+          <div class="breadcrumbs"><a href="dashboard.html">Faturação</a><span class="crumb-separator">›</span><strong>Notificações</strong></div>
+        </header>
+        <main class="page-content">
+          <section class="page-heading">
+            <div>
+              <div class="page-title-line"><h1>Notificações</h1><span class="coming-soon-badge">Em desenvolvimento</span></div>
+              <p>Acompanhe avisos importantes sobre facturas e pagamentos.</p>
+            </div>
+          </section>
+          <section class="notification-center" aria-label="Centro de notificações">
+            <div class="notification-center-toolbar">
+              <div class="notification-filters" role="group" aria-label="Filtrar notificações">
+                <button class="notification-filter is-active" type="button" data-filter="all" aria-pressed="true">Todas</button>
+                <button class="notification-filter" type="button" data-filter="unread" aria-pressed="false">Não lidas</button>
+                <button class="notification-filter" type="button" data-filter="read" aria-pressed="false">Lidas</button>
+              </div>
+              <button class="notification-mark-all" id="markAllNotificationsRead" type="button">Marcar todas como lidas</button>
+            </div>
+            <div class="notification-list" id="notificationList" aria-live="polite">
+              <article class="notification-card is-unread" data-notification data-read="false">
+                <span class="notification-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 12h7M9 16h7" /></svg></span>
+                <div class="notification-card-copy">
+                  <h2>Factura próxima do vencimento</h2>
+                  <p>A factura INV-2026-1048 vence em breve. Reveja o estado do pagamento.</p>
+                  <time class="notification-card-meta">Hoje, 09:42</time>
+                </div>
+                <span class="notification-card-status">Não lida</span>
+              </article>
+              <article class="notification-card is-unread" data-notification data-read="false">
+                <span class="notification-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></svg></span>
+                <div class="notification-card-copy">
+                  <h2>Pagamento registado</h2>
+                  <p>Foi registado um pagamento para a factura INV-2026-1045.</p>
+                  <time class="notification-card-meta">Ontem, 15:18</time>
+                </div>
+                <span class="notification-card-status">Não lida</span>
+              </article>
+              <article class="notification-card" data-notification data-read="true">
+                <span class="notification-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H7" /></svg></span>
+                <div class="notification-card-copy">
+                  <h2>Resumo de pagamentos disponível</h2>
+                  <p>O resumo semanal de pagamentos já pode ser consultado.</p>
+                  <time class="notification-card-meta">2 de Dezembro, 08:30</time>
+                </div>
+                <span class="notification-card-status">Lida</span>
+              </article>
+              <p class="notification-empty" id="notificationEmpty" hidden>Não existem notificações nesta categoria.</p>
+            </div>
+            <p class="notification-demo-note">Exemplos demonstrativos. A ligação às notificações reais será adicionada numa próxima etapa.</p>
+          </section>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

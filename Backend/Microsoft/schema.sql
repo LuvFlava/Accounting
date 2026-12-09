@@ -185,6 +185,24 @@ BEGIN
     );
 END;
 
+IF OBJECT_ID(N'dbo.history_events', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.history_events (
+    history_id bigint IDENTITY(1,1) PRIMARY KEY,
+    company_id int NOT NULL REFERENCES dbo.companies (company_id) ON DELETE CASCADE,
+    actor_user_id int REFERENCES dbo.app_users (user_id) ON DELETE SET NULL,
+    actor_name nvarchar(200) NOT NULL,
+    action nvarchar(40) NOT NULL,
+    resource_type nvarchar(60) NOT NULL,
+    resource_id nvarchar(100),
+    result nvarchar(20) NOT NULL CHECK (result = N'success'),
+    occurred_at datetime2(7) NOT NULL DEFAULT SYSUTCDATETIME()
+    );
+END;
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.history_events') AND name = N'ix_history_events_company_id')
+    CREATE INDEX ix_history_events_company_id ON dbo.history_events (company_id, history_id DESC);
+
 MERGE dbo.permissions AS target
 USING (VALUES
     ('dashboard.view', 'View the dashboard'),
@@ -205,6 +223,7 @@ USING (VALUES
     ('agt.view', 'View AGT submissions'),
     ('agt.manage', 'Manage AGT submissions'),
     ('reports.view', 'View reports'),
+    ('history.view', 'View company activity history'),
     ('workflows.view', 'View workflows'),
     ('workflows.manage', 'Manage workflows'),
     ('users.view', 'View company users'),
@@ -216,6 +235,19 @@ USING (VALUES
     ('portal.view', 'View the client portal')) AS source(code, description)
 ON target.code = source.code
 WHEN NOT MATCHED THEN INSERT (code, description) VALUES (source.code, source.description);
+
+INSERT INTO dbo.profile_permissions (profile_id, permission_id)
+SELECT profile.profile_id, permission.permission_id
+FROM dbo.access_profiles AS profile
+CROSS JOIN dbo.permissions AS permission
+WHERE profile.name IN (N'Master', N'Administrator', N'Gestora')
+  AND permission.code = N'history.view'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM dbo.profile_permissions AS existing
+      WHERE existing.profile_id = profile.profile_id
+        AND existing.permission_id = permission.permission_id
+  );
 
 IF OBJECT_ID(N'dbo.payments', N'U') IS NULL
 BEGIN

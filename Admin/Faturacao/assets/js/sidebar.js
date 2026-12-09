@@ -148,6 +148,10 @@ if (sidebar && dashboardShell) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 12h7M9 16h7" /></svg>
             AGT <small class="nav-caption">Em breve</small>
           </a>
+          <a class="nav-link" data-page="notifications" href="notifications.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+            Notificações
+          </a>
           <a class="nav-link" data-page="subscricoes" href="subscricoes.html">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3" /><path d="M17 8a6 6 0 0 1 2 4M7 16a6 6 0 0 1-2-4" /></svg>
             Subscrições <small class="nav-caption">Em breve</small>
@@ -156,9 +160,34 @@ if (sidebar && dashboardShell) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></svg>
             Pagamentos <small class="nav-caption">Em breve</small>
           </a>
-          <a class="nav-link" data-page="relatorios" href="relatorios.html">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-7" /></svg>
-            Relatórios <small class="nav-caption">Em breve</small>
+          <div class="nav-group" id="reportsGroup">
+            <div class="nav-group-heading">
+              <a class="nav-link" data-page="relatorios" href="relatorios.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-7" /></svg>
+                Relatórios <small class="nav-caption">Em breve</small>
+              </a>
+              <button class="nav-group-toggle" id="reportsMenuToggle" type="button" aria-label="Abrir submenu de relatórios" aria-expanded="false" aria-controls="reportsSubmenu">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+              </button>
+            </div>
+            <div class="settings-submenu" id="reportsSubmenu" role="group" aria-label="Atalhos de relatórios" hidden>
+              <a class="settings-submenu-link" data-page="relatorios" href="relatorios.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-7" /></svg>
+                <span>Visão geral</span>
+              </a>
+              <a class="settings-submenu-link" data-page="facturas" href="facturas.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7" /></svg>
+                <span>Facturas</span>
+              </a>
+              <a class="settings-submenu-link" data-page="pagamentos" href="pagamentos.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></svg>
+                <span>Pagamentos</span>
+              </a>
+            </div>
+          </div>
+          <a class="nav-link" data-page="history" href="history.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+            Histórico
           </a>
         </nav>` : isAdminRootPage ? rootNavigationMarkup : departmentNavigationMarkup}
 
@@ -217,6 +246,13 @@ if (sidebar && dashboardShell) {
     if (clientsSubmenu && (pageName === "empresas" || pageName === "clientes" || pageName === "utilizadores-clientes")) {
         clientsSubmenu.hidden = false;
         clientsMenuToggle.setAttribute("aria-expanded", "true");
+    }
+
+    const reportsSubmenu = document.getElementById("reportsSubmenu");
+    const reportsMenuToggle = document.getElementById("reportsMenuToggle");
+    if (reportsSubmenu && pageName === "relatorios") {
+        reportsSubmenu.hidden = false;
+        reportsMenuToggle.setAttribute("aria-expanded", "true");
     }
 
     const companySwitcher = document.getElementById("companySwitcher");
@@ -283,6 +319,18 @@ if (sidebar && dashboardShell) {
         if (isOpening) {
             closeCompanyMenu();
             closeSubmenu(settingsMenuToggle, settingsSubmenu);
+            closeSubmenu(reportsMenuToggle, reportsSubmenu);
+        }
+    });
+
+    reportsMenuToggle?.addEventListener("click", function () {
+        const isOpening = reportsSubmenu.hidden;
+        reportsSubmenu.hidden = !isOpening;
+        reportsMenuToggle.setAttribute("aria-expanded", String(isOpening));
+        if (isOpening) {
+            closeCompanyMenu();
+            closeSubmenu(settingsMenuToggle, settingsSubmenu);
+            closeSubmenu(clientsMenuToggle, clientsSubmenu);
         }
     });
 
@@ -294,6 +342,7 @@ if (sidebar && dashboardShell) {
         }
         if (!event.target.closest(".nav-group")) {
             closeSubmenu(clientsMenuToggle, clientsSubmenu);
+            closeSubmenu(reportsMenuToggle, reportsSubmenu);
         }
         if (window.innerWidth <= 820 && event.target.closest(".side-nav a")) {
             sidebar.classList.remove("is-open");
@@ -318,6 +367,10 @@ if (sidebar && dashboardShell) {
         if (clientsSubmenu && !clientsSubmenu.hidden) {
             closeSubmenu(clientsMenuToggle, clientsSubmenu);
             clientsMenuToggle.focus();
+        }
+        if (reportsSubmenu && !reportsSubmenu.hidden) {
+            closeSubmenu(reportsMenuToggle, reportsSubmenu);
+            reportsMenuToggle.focus();
         }
     });
 
