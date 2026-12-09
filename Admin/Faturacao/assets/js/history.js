@@ -11,6 +11,10 @@ let hasMore = false;
 let isLoading = false;
 let retryAppend = false;
 
+function translate(value) {
+    return window.finoraTranslate?.(value) || value;
+}
+
 const actionLabels = {
     created: "Registo criado",
     updated: "Registo actualizado",
@@ -55,15 +59,15 @@ function createHistoryEvent(event) {
     const copy = document.createElement("div");
     copy.className = "history-event-copy";
     const title = document.createElement("h2");
-    title.textContent = actionLabels[event.action] || event.action;
+    title.textContent = translate(actionLabels[event.action] || event.action);
     const description = document.createElement("p");
-    const resource = resourceLabels[event.resourceType] || event.resourceType;
+    const resource = translate(resourceLabels[event.resourceType] || event.resourceType);
     description.textContent = event.resourceId
         ? `${resource} · ${event.resourceId}`
         : resource;
     const actor = document.createElement("span");
     actor.className = "history-event-actor";
-    actor.textContent = event.actorName || "Utilizador removido";
+    actor.textContent = translate(event.actorName || "Utilizador removido");
     copy.append(title, description, actor);
 
     const time = document.createElement("time");
@@ -78,10 +82,10 @@ function renderHistory() {
     const query = historySearch.value.trim().toLocaleLowerCase();
     const matchingEvents = historyEvents.filter((event) => {
         const searchableText = [
-            actionLabels[event.action] || event.action,
-            resourceLabels[event.resourceType] || event.resourceType,
+            translate(actionLabels[event.action] || event.action),
+            translate(resourceLabels[event.resourceType] || event.resourceType),
             event.resourceId,
-            event.actorName
+            translate(event.actorName)
         ].filter(Boolean).join(" ").toLocaleLowerCase();
         return searchableText.includes(query);
     });
@@ -89,8 +93,8 @@ function renderHistory() {
     historyList.replaceChildren(...matchingEvents.map(createHistoryEvent));
     historyEmpty.hidden = matchingEvents.length > 0;
     historyEmpty.textContent = historyEvents.length > 0
-        ? "Não foram encontrados resultados."
-        : "Ainda não existem actividades registadas.";
+        ? translate("Não foram encontrados resultados.")
+        : translate("Ainda não existem actividades registadas.");
     historyLoadMore.hidden = !hasMore || query.length > 0;
     historyStatus.hidden = true;
 }
@@ -101,7 +105,7 @@ async function loadHistory(append = false) {
     retryAppend = append;
     historyError.hidden = true;
     historyStatus.hidden = false;
-    historyStatus.textContent = "A carregar histórico…";
+    historyStatus.textContent = translate("A carregar histórico…");
     historyLoadMore.disabled = true;
 
     try {
@@ -132,6 +136,14 @@ async function loadHistory(append = false) {
 historySearch.addEventListener("input", renderHistory);
 historyLoadMore.addEventListener("click", () => loadHistory(true));
 document.getElementById("historyRetry").addEventListener("click", () => loadHistory(retryAppend));
+document.addEventListener("finora:languagechange", () => {
+    const wasLoading = !historyStatus.hidden;
+    renderHistory();
+    if (wasLoading) {
+        historyStatus.hidden = false;
+        historyStatus.textContent = translate("A carregar histórico…");
+    }
+});
 
 if (window.finoraAuth?.isDemo) {
     document.getElementById("historyDemoNote").hidden = false;

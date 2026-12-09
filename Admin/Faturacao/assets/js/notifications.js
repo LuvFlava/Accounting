@@ -3,6 +3,10 @@ const notificationFilters = [...document.querySelectorAll("[data-filter]")];
 const notificationEmpty = document.getElementById("notificationEmpty");
 let activeFilter = "all";
 
+function translate(value) {
+    return window.finoraTranslate?.(value) || value;
+}
+
 function renderNotifications() {
     let visibleCount = 0;
 
@@ -20,7 +24,14 @@ function renderNotifications() {
 function markNotificationRead(card) {
     card.dataset.read = "true";
     card.classList.remove("is-unread");
-    card.querySelector(".notification-card-status").textContent = "Lida";
+    card.querySelector(".notification-card-status").textContent = translate("Lida");
+}
+
+function updateNotificationLanguage() {
+    notificationCards.forEach((card) => {
+        const status = card.dataset.read === "true" ? "Lida" : "Não lida";
+        card.querySelector(".notification-card-status").textContent = translate(status);
+    });
 }
 
 notificationFilters.forEach((button) => {
@@ -40,4 +51,5 @@ document.getElementById("markAllNotificationsRead").addEventListener("click", ()
     renderNotifications();
 });
 
+document.addEventListener("finora:languagechange", updateNotificationLanguage);
 renderNotifications();

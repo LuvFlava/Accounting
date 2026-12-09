@@ -2704,9 +2704,197 @@
       "Select a client and provide a name, valid email, and password of at least 8 characters.": "请选择客户并填写姓名、有效电子邮件和至少 8 个字符的密码。"
     }
   };
+  const activityPageTranslations = {
+    en: {
+      "Notificações | Finora": "Notifications | Finora",
+      "Histórico | Finora": "History | Finora",
+      "Histórico": "History",
+      "Modo de demonstração local — dados fictícios; as alterações não são guardadas.": "Local demo mode — fictional data; changes are not saved.",
+      "Utilizador de demonstração": "Demo user",
+      "Acompanhe as notificações da sua faturação na Finora.": "Keep track of your invoicing notifications in Finora.",
+      "Consulte o histórico de actividade da sua empresa na Finora.": "Review your company's activity history in Finora.",
+      "Acompanhe avisos importantes sobre facturas e pagamentos.": "Keep track of important invoice and payment notices.",
+      "Em desenvolvimento": "In development",
+      "Centro de notificações": "Notification center",
+      "Filtrar notificações": "Filter notifications",
+      "Todas": "All",
+      "Não lidas": "Unread",
+      "Lidas": "Read",
+      "Marcar todas como lidas": "Mark all as read",
+      "Factura próxima do vencimento": "Invoice due soon",
+      "A factura INV-2026-1048 vence em breve. Reveja o estado do pagamento.": "Invoice INV-2026-1048 is due soon. Review its payment status.",
+      "Pagamento registado": "Payment recorded",
+      "Foi registado um pagamento para a factura INV-2026-1045.": "A payment was recorded for invoice INV-2026-1045.",
+      "Resumo de pagamentos disponível": "Payment summary available",
+      "O resumo semanal de pagamentos já pode ser consultado.": "The weekly payment summary is now available.",
+      "Hoje, 09:42": "Today, 09:42",
+      "Ontem, 15:18": "Yesterday, 15:18",
+      "2 de Dezembro, 08:30": "December 2, 08:30",
+      "Não lida": "Unread",
+      "Lida": "Read",
+      "Não existem notificações nesta categoria.": "There are no notifications in this category.",
+      "Exemplos demonstrativos. A ligação às notificações reais será adicionada numa próxima etapa.": "Sample notifications. Integration with real notifications will be added in a later step.",
+      "Histórico de actividade": "Activity history",
+      "Consulte as alterações e actividades registadas para a sua empresa.": "Review changes and activities recorded for your company.",
+      "Histórico da actividade da empresa": "Company activity history",
+      "Dados de demonstração — não correspondem a actividade real.": "Demo data — this does not represent real activity.",
+      "São registadas alterações suportadas pela aplicação e actividades de workflow. O histórico começa nesta versão; eventos anteriores e operações ainda não ligadas ao servidor não são reconstruídos. Guardamos metadados, nunca conteúdo dos registos ou credenciais.": "Changes supported by the application and workflow activities are recorded. History starts with this version; earlier events and operations not yet connected to the server are not reconstructed. We store metadata, never record contents or credentials.",
+      "Pesquisar por utilizador ou actividade": "Search by user or activity",
+      "Pesquisar histórico": "Search history",
+      "A carregar histórico…": "Loading history…",
+      "Ainda não existem actividades registadas.": "No activity has been recorded yet.",
+      "Não foram encontrados resultados.": "No results found.",
+      "Carregar mais": "Load more",
+      "Tentar novamente": "Try again",
+      "Utilizador removido": "Removed user",
+      "Registo criado": "Record created",
+      "Registo actualizado": "Record updated",
+      "Registo eliminado": "Record deleted",
+      "Workflow criado": "Workflow created",
+      "Workflow actualizado": "Workflow updated",
+      "Workflow activado": "Workflow activated",
+      "Workflow pausado": "Workflow paused",
+      "Workflow eliminado": "Workflow deleted",
+      "Workflow testado": "Workflow tested",
+      "Workflow executado": "Workflow run",
+      "Tarefa de workflow concluída": "Workflow task completed",
+      "Empresa": "Company",
+      "Cliente": "Client",
+      "Produto": "Product",
+      "Factura": "Invoice",
+      "Perfil de acesso": "Access profile",
+      "Utilizador de cliente": "Client user",
+      "Tarefa de workflow": "Workflow task"
+    },
+    fr: {
+      "Notificações | Finora": "Notifications | Finora",
+      "Histórico | Finora": "Historique | Finora",
+      "Histórico": "Historique",
+      "Modo de demonstração local — dados fictícios; as alterações não são guardadas.": "Mode démo local — données fictives ; les modifications ne sont pas enregistrées.",
+      "Utilizador de demonstração": "Utilisateur de démonstration",
+      "Acompanhe as notificações da sua faturação na Finora.": "Suivez les notifications de facturation de votre entreprise dans Finora.",
+      "Consulte o histórico de actividade da sua empresa na Finora.": "Consultez l'historique des activités de votre entreprise dans Finora.",
+      "Acompanhe avisos importantes sobre facturas e pagamentos.": "Suivez les avis importants concernant les factures et les paiements.",
+      "Em desenvolvimento": "En cours de développement",
+      "Centro de notificações": "Centre de notifications",
+      "Filtrar notificações": "Filtrer les notifications",
+      "Todas": "Toutes",
+      "Não lidas": "Non lues",
+      "Lidas": "Lues",
+      "Marcar todas como lidas": "Tout marquer comme lu",
+      "Factura próxima do vencimento": "Facture bientôt à échéance",
+      "A factura INV-2026-1048 vence em breve. Reveja o estado do pagamento.": "La facture INV-2026-1048 arrive bientôt à échéance. Vérifiez son état de paiement.",
+      "Pagamento registado": "Paiement enregistré",
+      "Foi registado um pagamento para a factura INV-2026-1045.": "Un paiement a été enregistré pour la facture INV-2026-1045.",
+      "Resumo de pagamentos disponível": "Récapitulatif des paiements disponible",
+      "O resumo semanal de pagamentos já pode ser consultado.": "Le récapitulatif hebdomadaire des paiements est disponible.",
+      "Hoje, 09:42": "Aujourd'hui à 09:42",
+      "Ontem, 15:18": "Hier à 15:18",
+      "2 de Dezembro, 08:30": "2 décembre, 08:30",
+      "Não lida": "Non lue",
+      "Lida": "Lue",
+      "Não existem notificações nesta categoria.": "Aucune notification dans cette catégorie.",
+      "Exemplos demonstrativos. A ligação às notificações reais será adicionada numa próxima etapa.": "Exemples de démonstration. La connexion aux notifications réelles sera ajoutée ultérieurement.",
+      "Histórico de actividade": "Historique des activités",
+      "Consulte as alterações e actividades registadas para a sua empresa.": "Consultez les modifications et activités enregistrées pour votre entreprise.",
+      "Histórico da actividade da empresa": "Historique des activités de l'entreprise",
+      "Dados de demonstração — não correspondem a actividade real.": "Données de démonstration — elles ne correspondent pas à une activité réelle.",
+      "São registadas alterações suportadas pela aplicação e actividades de workflow. O histórico começa nesta versão; eventos anteriores e operações ainda não ligadas ao servidor não são reconstruídos. Guardamos metadados, nunca conteúdo dos registos ou credenciais.": "Les modifications prises en charge par l'application et les activités des flux de travail sont enregistrées. L'historique commence avec cette version ; les événements antérieurs et les opérations non encore connectées au serveur ne sont pas reconstitués. Seules les métadonnées sont conservées, jamais le contenu des enregistrements ni les identifiants.",
+      "Pesquisar por utilizador ou actividade": "Rechercher par utilisateur ou activité",
+      "Pesquisar histórico": "Rechercher dans l'historique",
+      "A carregar histórico…": "Chargement de l'historique…",
+      "Ainda não existem actividades registadas.": "Aucune activité n'a encore été enregistrée.",
+      "Não foram encontrados resultados.": "Aucun résultat trouvé.",
+      "Carregar mais": "Charger plus",
+      "Tentar novamente": "Réessayer",
+      "Utilizador removido": "Utilisateur supprimé",
+      "Registo criado": "Enregistrement créé",
+      "Registo actualizado": "Enregistrement mis à jour",
+      "Registo eliminado": "Enregistrement supprimé",
+      "Workflow criado": "Flux de travail créé",
+      "Workflow actualizado": "Flux de travail mis à jour",
+      "Workflow activado": "Flux de travail activé",
+      "Workflow pausado": "Flux de travail suspendu",
+      "Workflow eliminado": "Flux de travail supprimé",
+      "Workflow testado": "Flux de travail testé",
+      "Workflow executado": "Flux de travail exécuté",
+      "Tarefa de workflow concluída": "Tâche du flux de travail terminée",
+      "Empresa": "Entreprise",
+      "Cliente": "Client",
+      "Produto": "Produit",
+      "Factura": "Facture",
+      "Perfil de acesso": "Profil d'accès",
+      "Utilizador de cliente": "Utilisateur client",
+      "Tarefa de workflow": "Tâche du flux de travail"
+    },
+    "zh-CN": {
+      "Notificações | Finora": "通知 | Finora",
+      "Histórico | Finora": "历史记录 | Finora",
+      "Histórico": "历史记录",
+      "Modo de demonstração local — dados fictícios; as alterações não são guardadas.": "本地演示模式 — 数据为虚构数据；更改不会保存。",
+      "Utilizador de demonstração": "演示用户",
+      "Acompanhe as notificações da sua faturação na Finora.": "在 Finora 中查看您的开票通知。",
+      "Consulte o histórico de actividade da sua empresa na Finora.": "在 Finora 中查看您公司的活动历史。",
+      "Acompanhe avisos importantes sobre facturas e pagamentos.": "查看有关发票和付款的重要提醒。",
+      "Em desenvolvimento": "开发中",
+      "Centro de notificações": "通知中心",
+      "Filtrar notificações": "筛选通知",
+      "Todas": "全部",
+      "Não lidas": "未读",
+      "Lidas": "已读",
+      "Marcar todas como lidas": "全部标记为已读",
+      "Factura próxima do vencimento": "发票即将到期",
+      "A factura INV-2026-1048 vence em breve. Reveja o estado do pagamento.": "发票 INV-2026-1048 即将到期，请查看付款状态。",
+      "Pagamento registado": "付款已登记",
+      "Foi registado um pagamento para a factura INV-2026-1045.": "发票 INV-2026-1045 的付款已登记。",
+      "Resumo de pagamentos disponível": "付款汇总已生成",
+      "O resumo semanal de pagamentos já pode ser consultado.": "每周付款汇总现已可查看。",
+      "Hoje, 09:42": "今天 09:42",
+      "Ontem, 15:18": "昨天 15:18",
+      "2 de Dezembro, 08:30": "12月2日 08:30",
+      "Não lida": "未读",
+      "Lida": "已读",
+      "Não existem notificações nesta categoria.": "此类别中没有通知。",
+      "Exemplos demonstrativos. A ligação às notificações reais será adicionada numa próxima etapa.": "此处为示例通知，后续将接入真实通知。",
+      "Histórico de actividade": "活动历史",
+      "Consulte as alterações e actividades registadas para a sua empresa.": "查看为您的公司记录的更改和活动。",
+      "Histórico da actividade da empresa": "公司活动历史",
+      "Dados de demonstração — não correspondem a actividade real.": "演示数据 — 不代表真实活动。",
+      "São registadas alterações suportadas pela aplicação e actividades de workflow. O histórico começa nesta versão; eventos anteriores e operações ainda não ligadas ao servidor não são reconstruídos. Guardamos metadados, nunca conteúdo dos registos ou credenciais.": "系统会记录应用支持的更改和工作流活动。历史记录从此版本开始；不会重建此前的事件或尚未连接到服务器的操作。我们仅保存元数据，不保存记录内容或凭据。",
+      "Pesquisar por utilizador ou actividade": "按用户或活动搜索",
+      "Pesquisar histórico": "搜索历史记录",
+      "A carregar histórico…": "正在加载历史记录…",
+      "Ainda não existem actividades registadas.": "尚无活动记录。",
+      "Não foram encontrados resultados.": "未找到结果。",
+      "Carregar mais": "加载更多",
+      "Tentar novamente": "重试",
+      "Utilizador removido": "已删除的用户",
+      "Registo criado": "记录已创建",
+      "Registo actualizado": "记录已更新",
+      "Registo eliminado": "记录已删除",
+      "Workflow criado": "工作流已创建",
+      "Workflow actualizado": "工作流已更新",
+      "Workflow activado": "工作流已启用",
+      "Workflow pausado": "工作流已暂停",
+      "Workflow eliminado": "工作流已删除",
+      "Workflow testado": "工作流已测试",
+      "Workflow executado": "工作流已运行",
+      "Tarefa de workflow concluída": "工作流任务已完成",
+      "Empresa": "公司",
+      "Cliente": "客户",
+      "Produto": "产品",
+      "Factura": "发票",
+      "Perfil de acesso": "访问角色",
+      "Utilizador de cliente": "客户用户",
+      "Tarefa de workflow": "工作流任务"
+    }
+  };
   Object.assign(translations.en, runtimeTranslations.en);
   Object.assign(translations.fr, runtimeTranslations.fr);
   Object.assign(translations["zh-CN"], runtimeTranslations["zh-CN"]);
+  Object.assign(translations.en, activityPageTranslations.en);
+  Object.assign(translations.fr, activityPageTranslations.fr);
+  Object.assign(translations["zh-CN"], activityPageTranslations["zh-CN"]);
 
   const localeNames = {
     "pt-AO": "Português",
@@ -2780,6 +2968,8 @@
     language = languageCode;
     document.documentElement.lang = pageLanguages[languageCode];
     translateSubtree(document.body, dictionary);
+    const description = document.querySelector('meta[name="description"]');
+    if (description) translateAttributes(description, dictionary);
     document.title = translateValue(originalPageTitle, dictionary) || originalPageTitle;
     if (!translationObserver) {
       translationObserver = new MutationObserver((records) => {
@@ -2836,11 +3026,11 @@
       if (source) source.lastRenderedText = element.textContent;
     });
 
-    if (root.nodeType === Node.ELEMENT_NODE && root.matches("[placeholder], [aria-label], [title]")) {
+    if (root.nodeType === Node.ELEMENT_NODE && root.matches("[placeholder], [aria-label], [title], meta[name='description']")) {
       translateAttributes(root, dictionary);
     }
     if (root.querySelectorAll) {
-      for (const element of root.querySelectorAll("[placeholder], [aria-label], [title]")) {
+      for (const element of root.querySelectorAll("[placeholder], [aria-label], [title], meta[name='description']")) {
         translateAttributes(element, dictionary);
       }
     }
@@ -2892,7 +3082,10 @@
       originalValues = new Map();
       originalAttributeValues.set(element, originalValues);
     }
-    for (const attribute of ["placeholder", "aria-label", "title"]) {
+    const attributes = element.matches("meta[name='description']")
+      ? ["placeholder", "aria-label", "title", "content"]
+      : ["placeholder", "aria-label", "title"];
+    for (const attribute of attributes) {
       const currentValue = element.getAttribute(attribute);
       if (currentValue === null) continue;
       const cached = originalValues.get(attribute);
