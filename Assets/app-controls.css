@@ -168,7 +168,8 @@ textarea:disabled,
 }
 
 .finora-bell.has-notifications {
-  color: #3453bd;
+  color: #16835d;
+  animation: finora-notification-pulse 1.6s ease-in-out infinite;
 }
 
 .finora-notification-dot {
@@ -183,8 +184,25 @@ textarea:disabled,
   background: #d33f49;
 }
 
+.finora-bell.has-notifications .finora-notification-dot {
+  display: block;
+}
+
 .notification-button.has-notification .notification-dot {
   display: block;
+}
+
+@keyframes finora-notification-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 131, 93, 0);
+    transform: scale(1);
+  }
+
+  50% {
+    box-shadow: 0 0 0 5px rgba(22, 131, 93, 0.18);
+    transform: scale(1.06);
+  }
 }
 
 .finora-language-label {
@@ -772,6 +790,10 @@ html[data-theme="dark"] .finora-export-format {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .finora-bell.has-notifications {
+    animation: none;
+  }
+
   .page-transition-loader {
     transition: none;
   }

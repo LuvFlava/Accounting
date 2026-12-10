@@ -7,12 +7,28 @@ BEGIN
     CREATE TABLE dbo.companies (
     company_id int IDENTITY(1,1) PRIMARY KEY,
     name nvarchar(200) NOT NULL UNIQUE,
+    parent_company_id int NULL REFERENCES dbo.companies (company_id),
     tax_number nvarchar(50),
     email nvarchar(254),
     phone nvarchar(30),
     created_at datetime2(7) NOT NULL DEFAULT SYSUTCDATETIME()
     );
 END;
+
+IF COL_LENGTH(N'dbo.companies', N'parent_company_id') IS NULL
+BEGIN
+    ALTER TABLE dbo.companies ADD parent_company_id int NULL;
+    ALTER TABLE dbo.companies
+        ADD CONSTRAINT FK_companies_parent_company
+        FOREIGN KEY (parent_company_id) REFERENCES dbo.companies (company_id);
+END;
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.companies')
+      AND name = N'IX_companies_parent_company_id'
+)
+    CREATE INDEX IX_companies_parent_company_id ON dbo.companies (parent_company_id);
 
 IF OBJECT_ID(N'dbo.clients', N'U') IS NULL
 BEGIN
@@ -23,9 +39,24 @@ BEGIN
     email nvarchar(254),
     phone nvarchar(30),
     tax_number nvarchar(50),
+    client_type nvarchar(20) NOT NULL CONSTRAINT DF_clients_client_type DEFAULT N'Particular',
+    status nvarchar(20) NOT NULL CONSTRAINT DF_clients_status DEFAULT N'Activo',
+    city nvarchar(100),
+    address nvarchar(300),
     created_at datetime2(7) NOT NULL DEFAULT SYSUTCDATETIME()
     );
 END;
+
+IF COL_LENGTH(N'dbo.clients', N'client_type') IS NULL
+    ALTER TABLE dbo.clients ADD client_type nvarchar(20) NOT NULL
+        CONSTRAINT DF_clients_client_type DEFAULT N'Particular' WITH VALUES;
+IF COL_LENGTH(N'dbo.clients', N'status') IS NULL
+    ALTER TABLE dbo.clients ADD status nvarchar(20) NOT NULL
+        CONSTRAINT DF_clients_status DEFAULT N'Activo' WITH VALUES;
+IF COL_LENGTH(N'dbo.clients', N'city') IS NULL
+    ALTER TABLE dbo.clients ADD city nvarchar(100) NULL;
+IF COL_LENGTH(N'dbo.clients', N'address') IS NULL
+    ALTER TABLE dbo.clients ADD address nvarchar(300) NULL;
 
 IF OBJECT_ID(N'dbo.products', N'U') IS NULL
 BEGIN
@@ -116,6 +147,7 @@ BEGIN
     profile_id int REFERENCES dbo.access_profiles (profile_id) ON DELETE SET NULL,
     full_name nvarchar(200) NOT NULL,
     email nvarchar(254) NOT NULL,
+    personal_tax_number nvarchar(50),
     email_normalized AS LOWER(email) PERSISTED,
     status nvarchar(20) NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'pending', 'inactive')),
@@ -123,6 +155,18 @@ BEGIN
     created_at datetime2(7) NOT NULL DEFAULT SYSUTCDATETIME(),
     updated_at datetime2(7) NOT NULL DEFAULT SYSUTCDATETIME(),
     UNIQUE (company_id, email)
+    );
+END;
+
+IF COL_LENGTH(N'dbo.app_users', N'personal_tax_number') IS NULL
+    ALTER TABLE dbo.app_users ADD personal_tax_number nvarchar(50) NULL;
+
+IF OBJECT_ID(N'dbo.client_user_permissions', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.client_user_permissions (
+        user_id int NOT NULL REFERENCES dbo.app_users (user_id) ON DELETE CASCADE,
+        permission_id int NOT NULL REFERENCES dbo.permissions (permission_id) ON DELETE CASCADE,
+        CONSTRAINT PK_client_user_permissions PRIMARY KEY (user_id, permission_id)
     );
 END;
 
@@ -235,6 +279,29 @@ USING (VALUES
     ('portal.view', 'View the client portal')) AS source(code, description)
 ON target.code = source.code
 WHEN NOT MATCHED THEN INSERT (code, description) VALUES (source.code, source.description);
+
+INSERT INTO dbo.client_user_permissions (user_id, permission_id)
+SELECT app_user.user_id, permission.permission_id
+FROM dbo.app_users AS app_user
+INNER JOIN dbo.profile_permissions AS profile_permission
+    ON profile_permission.profile_id = app_user.profile_id
+INNER JOIN dbo.permissions AS permission
+    ON permission.permission_id = profile_permission.permission_id
+WHERE app_user.client_id IS NOT NULL
+  AND permission.code IN (
+      N'dashboard.view', N'clients.view', N'invoices.view',
+      N'payments.view', N'subscriptions.view', N'portal.view'
+  )
+  AND NOT EXISTS (
+      SELECT 1
+      FROM dbo.client_user_permissions AS existing
+      WHERE existing.user_id = app_user.user_id
+        AND existing.permission_id = permission.permission_id
+  );
+
+UPDATE dbo.app_users
+SET profile_id = NULL
+WHERE client_id IS NOT NULL AND profile_id IS NOT NULL;
 
 INSERT INTO dbo.profile_permissions (profile_id, permission_id)
 SELECT profile.profile_id, permission.permission_id

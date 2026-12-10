@@ -48,6 +48,24 @@ function filterInvoices() {
     tableCount.textContent = `Mostrando ${visibleCount} de 148 facturas`;
 }
 
+function updateCustomerMetrics() {
+    const customers = new Set();
+    const counts = { Pendente: 0, Vencido: 0, Pago: 0 };
+
+    invoiceRows.querySelectorAll("tr").forEach(function (row) {
+        const email = row.querySelector(".client-cell small")?.textContent.trim();
+        if (email) customers.add(email);
+        if (row.dataset.status === "Pendente") counts.Pendente += 1;
+        if (row.dataset.status === "Vencido") counts.Vencido += 1;
+        if (row.dataset.status === "Pago") counts.Pago += 1;
+    });
+
+    document.getElementById("crmClientsCount").textContent = String(customers.size);
+    document.getElementById("crmPendingCount").textContent = String(counts.Pendente);
+    document.getElementById("crmOverdueCount").textContent = String(counts.Vencido);
+    document.getElementById("crmPaidCount").textContent = String(counts.Pago);
+}
+
 document.addEventListener("finora:daterangechange", function (event) {
     activeDateRange = event.detail;
     filterInvoices();
@@ -331,7 +349,6 @@ invoiceForm.addEventListener("submit", function (event) {
     menu.setAttribute("aria-label", `Mais opções para ${invoiceNumber}`);
     menu.textContent = "···";
     menuCell.append(menu);
-
     row.append(
         checkboxCell,
         numberCell,
@@ -343,6 +360,7 @@ invoiceForm.addEventListener("submit", function (event) {
         menuCell
     );
     invoiceRows.prepend(row);
+    updateCustomerMetrics();
     invoiceDialog.close();
     filterInvoices();
     const emailNotice = invoiceForm.querySelector('[name="sendEmail"]').checked
@@ -350,6 +368,8 @@ invoiceForm.addEventListener("submit", function (event) {
         : "";
     showToast(`Factura ${invoiceNumber} adicionada à lista.${emailNotice}`);
 });
+
+updateCustomerMetrics();
 
 document.getElementById("filterButton").addEventListener("click", function () {
     showToast("Use as separadores de estado ou a pesquisa para filtrar facturas.");

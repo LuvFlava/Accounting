@@ -129,11 +129,14 @@ api.AddEndpointFilter(async (context, next) =>
 
     httpContext.Items["Finora.AuthenticatedUser"] = user;
     var isLogout = path == "/api/v1/auth/logout" && method == "POST";
-    if (user.ClientId is not null
-        && !path.StartsWith("/api/v1/portal", StringComparison.Ordinal)
-        && !isLogout)
+    var isClientDataRequest = method == "GET"
+        && (path == "/api/v1/client-workspace" || path == "/api/v1/portal");
+    var isClientProfileUpdate = method == "PUT" && path == "/api/v1/client-workspace/client";
+    if (user.ClientId is not null && !isClientDataRequest && !isClientProfileUpdate && !isLogout)
         return Results.Forbid();
-    if (user.ClientId is null && path.StartsWith("/api/v1/portal", StringComparison.Ordinal))
+    if (user.ClientId is null
+        && (path.StartsWith("/api/v1/portal", StringComparison.Ordinal)
+            || path.StartsWith("/api/v1/client-workspace", StringComparison.Ordinal)))
         return Results.Forbid();
 
     var requiredPermission = isLogout ? null : GetRequiredPermission(method, path);
@@ -293,10 +296,21 @@ api.MapGet("/companies", async (HttpContext httpContext) =>
 {
     await using var connection = await OpenConnectionAsync(connectionString);
     await using var command = new SqlCommand("""
-        SELECT company_id, name, tax_number, email, phone, created_at
-        FROM companies
-        WHERE company_id = @companyId
-        ORDER BY name;
+        WITH company_hierarchy AS (
+            SELECT company_id, parent_company_id, name, tax_number, email, phone, created_at, 0 AS depth
+            FROM companies
+            WHERE company_id = @companyId
+            UNION ALL
+            SELECT child.company_id, child.parent_company_id, child.name,
+                   child.tax_number, child.email, child.phone, child.created_at, parent.depth + 1
+            FROM companies AS child
+            INNER JOIN company_hierarchy AS parent
+                ON child.parent_company_id = parent.company_id
+        )
+        SELECT company_id, parent_company_id, name, tax_number, email, phone, created_at, depth
+        FROM company_hierarchy
+        ORDER BY depth, name
+        OPTION (MAXRECURSION 100);
         """, connection);
     command.Parameters.AddWithValue("@companyId", AccountEndpoints.GetAuthenticatedUser(httpContext).CompanyId);
     await using var reader = await command.ExecuteReaderAsync();
@@ -305,48 +319,84 @@ api.MapGet("/companies", async (HttpContext httpContext) =>
     {
         companies.Add(new CompanyResponse(
             reader.GetInt32(0),
-            reader.GetString(1),
-            NullableString(reader, 2),
+            reader.IsDBNull(1) ? null : reader.GetInt32(1),
+            reader.GetString(2),
             NullableString(reader, 3),
             NullableString(reader, 4),
-            reader.GetDateTime(5)));
+            NullableString(reader, 5),
+            reader.GetDateTime(6),
+            reader.GetInt32(7)));
     }
     return Results.Ok(new { data = companies });
 });
 
-api.MapPost("/companies", async Task<IResult> (CompanyInput input) =>
+api.MapPost("/companies", async Task<IResult> (
+    CompanyInput input,
+    HttpContext httpContext,
+    IAccountService accounts,
+    CancellationToken cancellationToken) =>
 {
     if (!RequiredText(input.Name, 200, out var name))
         return Invalid("name", "name is required and must be 200 characters or fewer.");
+    if (!RequiredText(input.AdminFullName, 200, out var adminFullName)
+        || !ValidEmail(input.AdminEmail)
+        || input.AdminPassword is not { Length: >= 8 and <= 256 })
+        return Invalid("administrator", "Administrator name, valid email, and a password of at least 8 characters are required.");
     if (!OptionalText(input.TaxNumber, 50, out var taxNumber)
         || !OptionalText(input.Phone, 30, out var phone)
         || !ValidEmail(input.Email))
         return Invalid("contact", "Tax number, phone, or email is invalid.");
 
-    await using var connection = await OpenConnectionAsync(connectionString);
-    await using var command = new SqlCommand("""
-        INSERT INTO companies (name, tax_number, email, phone)
-        OUTPUT INSERTED.company_id, INSERTED.name, INSERTED.tax_number,
-               INSERTED.email, INSERTED.phone, INSERTED.created_at
-        VALUES (@name, @taxNumber, @email, @phone);
-        """, connection);
-    command.Parameters.AddWithValue("@name", name);
-    AddNullable(command, "taxNumber", SqlDbType.NVarChar, taxNumber);
-    AddNullable(command, "email", SqlDbType.NVarChar, input.Email?.Trim());
-    AddNullable(command, "phone", SqlDbType.NVarChar, phone);
-    await using var reader = await command.ExecuteReaderAsync();
-    await reader.ReadAsync();
-    var company = new CompanyResponse(
-        reader.GetInt32(0), reader.GetString(1), NullableString(reader, 2),
-        NullableString(reader, 3), NullableString(reader, 4), reader.GetDateTime(5));
-    return Results.Json(new { data = company }, statusCode: StatusCodes.Status201Created);
+    try
+    {
+        var company = await accounts.CreateChildCompanyAsync(
+            AccountEndpoints.GetAuthenticatedUser(httpContext).CompanyId,
+            new CompanyRegistrationRequest(
+                name, taxNumber, input.Email?.Trim(), phone,
+                adminFullName, input.AdminEmail!.Trim(), input.AdminPassword!),
+            cancellationToken);
+        return Results.Created($"/api/v1/companies/{company.Id}", new { data = company });
+    }
+    catch (DuplicateCompanyException)
+    {
+        return Results.Conflict(new
+        {
+            error = new
+            {
+                code = "duplicate_company",
+                message = "A company with this name or tax number already exists."
+            }
+        });
+    }
+    catch (DuplicateUserEmailException)
+    {
+        return Results.Conflict(new
+        {
+            error = new
+            {
+                code = "duplicate_user",
+                message = "A user with this email already exists."
+            }
+        });
+    }
+    catch (SqlException exception) when (exception.Number is 2601 or 2627)
+    {
+        return Results.Conflict(new
+        {
+            error = new
+            {
+                code = "duplicate_record",
+                message = "The company name or administrator email is already in use."
+            }
+        });
+    }
 });
 
 api.MapGet("/clients", async (HttpContext httpContext) =>
 {
     await using var connection = await OpenConnectionAsync(connectionString);
     await using var command = new SqlCommand("""
-        SELECT client_id, name, email, phone, tax_number, created_at
+        SELECT client_id, name, email, phone, tax_number, client_type, status, city, address, created_at
         FROM clients
         WHERE company_id = @companyId
         ORDER BY name;
@@ -358,37 +408,81 @@ api.MapGet("/clients", async (HttpContext httpContext) =>
     {
         clients.Add(new ClientResponse(
             reader.GetInt32(0), reader.GetString(1), NullableString(reader, 2),
-            NullableString(reader, 3), NullableString(reader, 4), reader.GetDateTime(5)));
+            NullableString(reader, 3), NullableString(reader, 4), reader.GetString(5),
+            reader.GetString(6), NullableString(reader, 7), NullableString(reader, 8),
+            reader.GetDateTime(9)));
     }
     return Results.Ok(new { data = clients });
 });
 
-api.MapPost("/clients", async Task<IResult> (ClientInput input, HttpContext httpContext) =>
+api.MapPost("/clients", async Task<IResult> (
+    ClientInput input,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
 {
     if (!RequiredText(input.Name, 200, out var name))
         return Invalid("name", "name is required and must be 200 characters or fewer.");
     if (!OptionalText(input.Phone, 30, out var phone)
-        || !OptionalText(input.TaxNumber, 50, out var taxNumber)
+        || !RequiredText(input.TaxNumber, 50, out var taxNumber)
+        || !OptionalText(input.City, 100, out var city)
+        || !OptionalText(input.Address, 300, out var address)
         || !ValidEmail(input.Email))
-        return Invalid("contact", "Phone, tax number, or email is invalid.");
+        return Invalid("contact", "Tax number, phone, city, address, or email is invalid.");
+    var clientType = input.Type?.Trim();
+    var clientStatus = input.Status?.Trim();
+    if (clientType is not ("Particular" or "Empresa" or "Estado"))
+        return Invalid("type", "The client type is invalid.");
+    if (clientStatus is not ("Activo" or "Inactivo"))
+        return Invalid("status", "The client status is invalid.");
 
     await using var connection = await OpenConnectionAsync(connectionString);
+    var companyId = AccountEndpoints.GetAuthenticatedUser(httpContext).CompanyId;
+    await using (var duplicateCommand = new SqlCommand("""
+        SELECT CAST(CASE WHEN EXISTS (
+            SELECT 1 FROM clients
+            WHERE company_id = @companyId
+              AND UPPER(LTRIM(RTRIM(tax_number))) = UPPER(@taxNumber)
+        ) THEN 1 ELSE 0 END AS bit);
+        """, connection))
+    {
+        duplicateCommand.Parameters.AddWithValue("@companyId", companyId);
+        duplicateCommand.Parameters.AddWithValue("@taxNumber", taxNumber);
+        if ((bool)(await duplicateCommand.ExecuteScalarAsync(cancellationToken))!)
+        {
+            return Results.Conflict(new
+            {
+                error = new
+                {
+                    code = "duplicate_client",
+                    message = "A client with this tax number already exists in the company."
+                }
+            });
+        }
+    }
     await using var command = new SqlCommand("""
-        INSERT INTO clients (company_id, name, email, phone, tax_number)
+        INSERT INTO clients
+            (company_id, name, email, phone, tax_number, client_type, status, city, address)
         OUTPUT INSERTED.client_id, INSERTED.name, INSERTED.email,
-               INSERTED.phone, INSERTED.tax_number, INSERTED.created_at
-        VALUES (@companyId, @name, @email, @phone, @taxNumber);
+               INSERTED.phone, INSERTED.tax_number, INSERTED.client_type,
+               INSERTED.status, INSERTED.city, INSERTED.address, INSERTED.created_at
+        VALUES (@companyId, @name, @email, @phone, @taxNumber, @clientType, @status, @city, @address);
         """, connection);
-    command.Parameters.AddWithValue("@companyId", AccountEndpoints.GetAuthenticatedUser(httpContext).CompanyId);
+    command.Parameters.AddWithValue("@companyId", companyId);
     command.Parameters.AddWithValue("@name", name);
     AddNullable(command, "email", SqlDbType.NVarChar, input.Email?.Trim());
     AddNullable(command, "phone", SqlDbType.NVarChar, phone);
     AddNullable(command, "taxNumber", SqlDbType.NVarChar, taxNumber);
+    command.Parameters.AddWithValue("@clientType", clientType);
+    command.Parameters.AddWithValue("@status", clientStatus);
+    AddNullable(command, "city", SqlDbType.NVarChar, city);
+    AddNullable(command, "address", SqlDbType.NVarChar, address);
     await using var reader = await command.ExecuteReaderAsync();
     await reader.ReadAsync();
     var client = new ClientResponse(
         reader.GetInt32(0), reader.GetString(1), NullableString(reader, 2),
-        NullableString(reader, 3), NullableString(reader, 4), reader.GetDateTime(5));
+        NullableString(reader, 3), NullableString(reader, 4), reader.GetString(5),
+        reader.GetString(6), NullableString(reader, 7), NullableString(reader, 8),
+        reader.GetDateTime(9));
     return Results.Json(new { data = client }, statusCode: StatusCodes.Status201Created);
 });
 
@@ -715,6 +809,10 @@ static string? GetRequiredPermission(string method, string path)
         return "history.view";
     if (path.StartsWith("/api/v1/portal", StringComparison.Ordinal))
         return "portal.view";
+    if (path == "/api/v1/client-workspace")
+        return "dashboard.view|clients.view|clients.manage|invoices.view|payments.view|subscriptions.view|portal.view";
+    if (path == "/api/v1/client-workspace/client")
+        return "clients.manage";
     if (path.StartsWith("/api/v1/client-users/clients", StringComparison.Ordinal))
         return "client_users.manage";
     if (path.StartsWith("/api/v1/client-users", StringComparison.Ordinal))
@@ -849,10 +947,18 @@ static InvoiceResponse ReadInvoice(SqlDataReader reader) =>
         reader.GetString(10).Trim(), reader.GetDecimal(11), reader.GetDecimal(12),
         reader.GetDecimal(13), reader.GetDecimal(14), reader.GetDateTime(15), []);
 
-record CompanyInput(string? Name, string? TaxNumber, string? Email, string? Phone);
-record CompanyResponse(int Id, string Name, string? TaxNumber, string? Email, string? Phone, DateTime CreatedAt);
-record ClientInput(string? Name, string? Email, string? Phone, string? TaxNumber);
-record ClientResponse(int Id, string Name, string? Email, string? Phone, string? TaxNumber, DateTime CreatedAt);
+record CompanyInput(
+    string? Name, string? TaxNumber, string? Email, string? Phone,
+    string? AdminFullName, string? AdminEmail, string? AdminPassword);
+record CompanyResponse(
+    int Id, int? ParentCompanyId, string Name, string? TaxNumber, string? Email,
+    string? Phone, DateTime CreatedAt, int HierarchyDepth);
+record ClientInput(
+    string? Name, string? Email, string? Phone, string? TaxNumber,
+    string? Type, string? Status, string? City, string? Address);
+record ClientResponse(
+    int Id, string Name, string? Email, string? Phone, string? TaxNumber,
+    string Type, string Status, string? City, string? Address, DateTime CreatedAt);
 record ProductInput(string? Name, string? Description, decimal? UnitPrice, string? Currency, bool? IsActive);
 record ProductResponse(
     int Id, string Name, string? Description, decimal UnitPrice,

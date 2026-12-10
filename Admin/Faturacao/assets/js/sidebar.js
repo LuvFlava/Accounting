@@ -111,15 +111,11 @@ if (sidebar && dashboardShell) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></svg>
             Dashboard
           </a>
-          <a class="nav-link" data-page="facturas" href="facturas.html">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 12h7M9 16h7" /></svg>
-            Facturas <small>24</small>
-          </a>
           <div class="nav-group" id="clientsGroup">
             <div class="nav-group-heading">
               <a class="nav-link" data-page="clientes" href="clientes.html">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" /><path d="M3 20v-1a6 6 0 0 1 12 0v1zM16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.5V20h-3" /></svg>
-                Clientes <small class="nav-caption">Em breve</small>
+                Clientes
               </a>
               <button class="nav-group-toggle" id="clientsMenuToggle" type="button" aria-label="Abrir submenu de clientes" aria-expanded="false" aria-controls="clientsSubmenu">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
@@ -136,14 +132,27 @@ if (sidebar && dashboardShell) {
               </a>
             </div>
           </div>
-          <a class="nav-link" data-page="produtos" href="produtos.html">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 8-4 8 4-8 4zM4 7v10l8 4 8-4V7M12 11v10" /></svg>
-            Produtos <small class="nav-caption">Em breve</small>
+          <a class="nav-link" data-page="facturas" href="facturas.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 12h7M9 16h7" /></svg>
+            Facturas <small>24</small>
           </a>
-          <a class="nav-link" data-page="logistica" href="logistica.html">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v11H3zM15 10h4l3 3v4h-7z" /><circle cx="7.5" cy="19" r="1.5" /><circle cx="18.5" cy="19" r="1.5" /></svg>
-            Logística <small class="nav-caption">Em breve</small>
-          </a>
+          <div class="nav-group" id="logisticsGroup">
+            <button class="nav-link settings-menu-toggle" id="logisticsMenuToggle" type="button" aria-label="Logística" aria-expanded="false" aria-controls="logisticsSubmenu">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v11H3zM15 10h4l3 3v4h-7z" /><circle cx="7.5" cy="19" r="1.5" /><circle cx="18.5" cy="19" r="1.5" /></svg>
+              Logística
+              <svg class="submenu-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+            </button>
+            <div class="settings-submenu" id="logisticsSubmenu" role="group" aria-label="Atalhos de logística" hidden>
+              <a class="settings-submenu-link" data-page="logistica" href="logistica.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5" /></svg>
+                <span>Visão geral</span>
+              </a>
+              <a class="settings-submenu-link" data-page="produtos" href="produtos.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 8-4 8 4-8 4zM4 7v10l8 4 8-4V7M12 11v10" /></svg>
+                <span>Produtos</span>
+              </a>
+            </div>
+          </div>
           <a class="nav-link" data-page="agt" href="agt.html">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 12h7M9 16h7" /></svg>
             AGT <small class="nav-caption">Em breve</small>
@@ -152,14 +161,23 @@ if (sidebar && dashboardShell) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
             Notificações
           </a>
-          <a class="nav-link" data-page="subscricoes" href="subscricoes.html">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3" /><path d="M17 8a6 6 0 0 1 2 4M7 16a6 6 0 0 1-2-4" /></svg>
-            Subscrições <small class="nav-caption">Em breve</small>
-          </a>
-          <a class="nav-link" data-page="pagamentos" href="pagamentos.html">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></svg>
-            Pagamentos <small class="nav-caption">Em breve</small>
-          </a>
+          <div class="nav-group" id="subscriptionsGroup">
+            <button class="nav-link settings-menu-toggle" id="subscriptionsMenuToggle" type="button" aria-label="Subscrições" aria-expanded="false" aria-controls="subscriptionsSubmenu">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3" /><path d="M17 8a6 6 0 0 1 2 4M7 16a6 6 0 0 1-2-4" /></svg>
+              Subscrições
+              <svg class="submenu-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+            </button>
+            <div class="settings-submenu" id="subscriptionsSubmenu" role="group" aria-label="Subscrições e pagamentos" hidden>
+              <a class="settings-submenu-link" data-page="subscricoes" href="subscricoes.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3" /><path d="M17 8a6 6 0 0 1 2 4M7 16a6 6 0 0 1-2-4" /></svg>
+                <span>Visão geral</span>
+              </a>
+              <a class="settings-submenu-link" data-page="pagamentos" href="pagamentos.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M7 15h4" /></svg>
+                <span>Pagamentos</span>
+              </a>
+            </div>
+          </div>
           <div class="nav-group" id="reportsGroup">
             <div class="nav-group-heading">
               <a class="nav-link" data-page="relatorios" href="relatorios.html">
@@ -248,6 +266,20 @@ if (sidebar && dashboardShell) {
         clientsMenuToggle.setAttribute("aria-expanded", "true");
     }
 
+    const logisticsSubmenu = document.getElementById("logisticsSubmenu");
+    const logisticsMenuToggle = document.getElementById("logisticsMenuToggle");
+    if (logisticsSubmenu && (pageName === "logistica" || pageName === "produtos")) {
+        logisticsSubmenu.hidden = false;
+        logisticsMenuToggle.setAttribute("aria-expanded", "true");
+    }
+
+    const subscriptionsSubmenu = document.getElementById("subscriptionsSubmenu");
+    const subscriptionsMenuToggle = document.getElementById("subscriptionsMenuToggle");
+    if (subscriptionsSubmenu && (pageName === "subscricoes" || pageName === "pagamentos")) {
+        subscriptionsSubmenu.hidden = false;
+        subscriptionsMenuToggle.setAttribute("aria-expanded", "true");
+    }
+
     const reportsSubmenu = document.getElementById("reportsSubmenu");
     const reportsMenuToggle = document.getElementById("reportsMenuToggle");
     if (reportsSubmenu && pageName === "relatorios") {
@@ -309,6 +341,9 @@ if (sidebar && dashboardShell) {
         if (isOpening) {
             closeCompanyMenu();
             closeSubmenu(clientsMenuToggle, clientsSubmenu);
+            closeSubmenu(logisticsMenuToggle, logisticsSubmenu);
+            closeSubmenu(subscriptionsMenuToggle, subscriptionsSubmenu);
+            closeSubmenu(reportsMenuToggle, reportsSubmenu);
         }
     });
 
@@ -319,6 +354,34 @@ if (sidebar && dashboardShell) {
         if (isOpening) {
             closeCompanyMenu();
             closeSubmenu(settingsMenuToggle, settingsSubmenu);
+            closeSubmenu(logisticsMenuToggle, logisticsSubmenu);
+            closeSubmenu(subscriptionsMenuToggle, subscriptionsSubmenu);
+            closeSubmenu(reportsMenuToggle, reportsSubmenu);
+        }
+    });
+
+    logisticsMenuToggle?.addEventListener("click", function () {
+        const isOpening = logisticsSubmenu.hidden;
+        logisticsSubmenu.hidden = !isOpening;
+        logisticsMenuToggle.setAttribute("aria-expanded", String(isOpening));
+        if (isOpening) {
+            closeCompanyMenu();
+            closeSubmenu(settingsMenuToggle, settingsSubmenu);
+            closeSubmenu(clientsMenuToggle, clientsSubmenu);
+            closeSubmenu(subscriptionsMenuToggle, subscriptionsSubmenu);
+            closeSubmenu(reportsMenuToggle, reportsSubmenu);
+        }
+    });
+
+    subscriptionsMenuToggle?.addEventListener("click", function () {
+        const isOpening = subscriptionsSubmenu.hidden;
+        subscriptionsSubmenu.hidden = !isOpening;
+        subscriptionsMenuToggle.setAttribute("aria-expanded", String(isOpening));
+        if (isOpening) {
+            closeCompanyMenu();
+            closeSubmenu(settingsMenuToggle, settingsSubmenu);
+            closeSubmenu(clientsMenuToggle, clientsSubmenu);
+            closeSubmenu(logisticsMenuToggle, logisticsSubmenu);
             closeSubmenu(reportsMenuToggle, reportsSubmenu);
         }
     });
@@ -331,6 +394,8 @@ if (sidebar && dashboardShell) {
             closeCompanyMenu();
             closeSubmenu(settingsMenuToggle, settingsSubmenu);
             closeSubmenu(clientsMenuToggle, clientsSubmenu);
+            closeSubmenu(logisticsMenuToggle, logisticsSubmenu);
+            closeSubmenu(subscriptionsMenuToggle, subscriptionsSubmenu);
         }
     });
 
@@ -343,6 +408,8 @@ if (sidebar && dashboardShell) {
         if (!event.target.closest(".nav-group")) {
             closeSubmenu(clientsMenuToggle, clientsSubmenu);
             closeSubmenu(reportsMenuToggle, reportsSubmenu);
+            closeSubmenu(logisticsMenuToggle, logisticsSubmenu);
+            closeSubmenu(subscriptionsMenuToggle, subscriptionsSubmenu);
         }
         if (window.innerWidth <= 820 && event.target.closest(".side-nav a")) {
             sidebar.classList.remove("is-open");
@@ -372,6 +439,14 @@ if (sidebar && dashboardShell) {
             closeSubmenu(reportsMenuToggle, reportsSubmenu);
             reportsMenuToggle.focus();
         }
+        if (logisticsSubmenu && !logisticsSubmenu.hidden) {
+            closeSubmenu(logisticsMenuToggle, logisticsSubmenu);
+            logisticsMenuToggle.focus();
+        }
+        if (subscriptionsSubmenu && !subscriptionsSubmenu.hidden) {
+            closeSubmenu(subscriptionsMenuToggle, subscriptionsSubmenu);
+            subscriptionsMenuToggle.focus();
+        }
     });
 
     document.getElementById("mobileMenu")?.addEventListener("click", function (event) {
@@ -382,15 +457,6 @@ if (sidebar && dashboardShell) {
     window.finoraAuth?.ready.then(function (user) {
         if (!user) return;
         window.finoraAuth.applyPermissions(sidebar);
-        const userControlLink = sidebar.querySelector('[data-page="utilizadores"]');
-        if (userControlLink) {
-            const userControlUrl = new URL(
-                isAdminRootPage ? "utilizadores.html" : "../utilizadores.html",
-                window.location.href,
-            );
-            userControlUrl.searchParams.set("userId", String(user.id));
-            userControlLink.href = userControlUrl.href;
-        }
         document.querySelectorAll(".nav-group, .settings-menu").forEach((group) => {
             const links = [...group.querySelectorAll("[data-page]")];
             if (links.length && links.every((link) => link.hidden)) group.hidden = true;

@@ -9,11 +9,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/dashboard.css" />
+    <link rel="stylesheet" href="assets/companies.css" />
     <link rel="stylesheet" href="../../Assets/app-controls.css" />
     <script src="../../Assets/auth-client.js" defer></script>
     <script src="assets/js/auth-guard.js" defer></script>
     <script src="../../Assets/app-controls.js" defer></script>
     <script src="assets/js/sidebar.js" defer></script>
+    <script src="assets/js/empresas.js" defer></script>
   </head>
   <body>
     <div class="dashboard-shell">
@@ -27,10 +29,100 @@
         </header>
         <main class="page-content">
           <section class="page-heading">
-            <div><div class="page-title-line"><h1>Empresas</h1><span class="coming-soon-badge">Em breve</span></div><p>Gira as empresas associadas aos seus clientes.</p></div>
+            <div>
+              <h1>Empresas</h1>
+              <p>Gira a estrutura de empresas e crie contas com um administrador principal.</p>
+            </div>
+            <button class="button button-primary" id="createCompanyButton" data-requires-permission="companies.manage" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              Nova empresa
+            </button>
           </section>
+          <section class="metric-grid companies-metrics" aria-label="Resumo de empresas">
+            <article class="metric-card">
+              <div class="metric-label">Empresas na estrutura</div>
+              <strong class="metric-value" id="companyTotal">0</strong>
+              <p class="metric-note">Inclui esta empresa e as empresas abaixo dela</p>
+            </article>
+            <article class="metric-card">
+              <div class="metric-label">Subsidiárias</div>
+              <strong class="metric-value" id="subsidiaryTotal">0</strong>
+              <p class="metric-note">Empresas abaixo da empresa actual</p>
+            </article>
+          </section>
+          <section class="panel invoices-panel companies-panel" aria-labelledby="companiesPanelTitle">
+            <div class="invoices-heading">
+              <div>
+                <h2 id="companiesPanelTitle">Estrutura de empresas <span class="count-badge" id="companyCount">0</span></h2>
+                <p class="company-parent-label" id="companyParentLabel"></p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="users-table companies-table">
+                <thead>
+                  <tr><th>EMPRESA</th><th>NIF</th><th>E-MAIL</th><th>TELEFONE</th><th>EMPRESA-MÃE</th></tr>
+                </thead>
+                <tbody id="companyRows"></tbody>
+              </table>
+            </div>
+          </section>
+          <p class="page-toast" id="companyToast" role="status" aria-live="polite"></p>
         </main>
       </div>
     </div>
+
+    <dialog class="invoice-dialog company-dialog" id="companyDialog" aria-labelledby="companyDialogTitle">
+      <form id="companyForm">
+        <div class="dialog-heading">
+          <div>
+            <span class="invoice-company-label">ESTRUTURA DE EMPRESAS</span>
+            <h2 id="companyDialogTitle">Nova empresa</h2>
+            <p>A nova empresa será criada abaixo da sua empresa actual e começará com um administrador.</p>
+          </div>
+          <button class="dialog-close" id="closeCompanyDialog" type="button" aria-label="Fechar janela">×</button>
+        </div>
+        <p class="company-parent-note" id="companyDialogParent"></p>
+        <div class="company-form-grid">
+          <label class="invoice-field">
+            <span class="invoice-field-label">Nome da empresa *</span>
+            <input id="companyName" name="name" maxlength="200" autocomplete="organization" required />
+          </label>
+          <label class="invoice-field">
+            <span class="invoice-field-label">NIF</span>
+            <input id="companyTaxNumber" name="taxNumber" maxlength="50" />
+          </label>
+          <label class="invoice-field">
+            <span class="invoice-field-label">E-mail da empresa</span>
+            <input id="companyEmail" name="email" type="email" maxlength="254" autocomplete="email" />
+          </label>
+          <label class="invoice-field">
+            <span class="invoice-field-label">Telefone</span>
+            <input id="companyPhone" name="phone" type="tel" maxlength="30" autocomplete="tel" />
+          </label>
+        </div>
+        <fieldset class="company-admin-fields">
+          <legend>Administrador principal</legend>
+          <div class="company-form-grid">
+            <label class="invoice-field">
+              <span class="invoice-field-label">Nome completo *</span>
+              <input id="adminFullName" name="adminFullName" maxlength="200" autocomplete="name" required />
+            </label>
+            <label class="invoice-field">
+              <span class="invoice-field-label">E-mail de acesso *</span>
+              <input id="adminEmail" name="adminEmail" type="email" maxlength="254" autocomplete="username" required />
+            </label>
+            <label class="invoice-field">
+              <span class="invoice-field-label">Palavra-passe inicial *</span>
+              <input id="adminPassword" name="adminPassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" required />
+            </label>
+          </div>
+          <p class="company-admin-note">Este administrador terá controlo total da nova empresa e poderá criar outros utilizadores.</p>
+        </fieldset>
+        <div class="dialog-actions">
+          <button class="button button-secondary" id="cancelCompanyDialog" type="button">Cancelar</button>
+          <button class="button button-primary" id="saveCompany" type="submit">Criar empresa</button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>

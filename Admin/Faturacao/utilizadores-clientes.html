@@ -29,9 +29,29 @@
           <section class="page-heading">
             <div>
               <h1>Utilizadores dos clientes</h1>
-              <p>Crie contas para os clientes consultarem apenas os seus próprios documentos.</p>
+              <p>Gira contas individuais, permissões e acesso aos dados de cada cliente.</p>
             </div>
             <button class="button button-primary" id="createClientUserButton" data-requires-permission="client_users.manage" type="button">Criar utilizador</button>
+          </section>
+          <section class="client-user-overview" aria-label="Resumo de utilizadores">
+            <article class="panel client-user-metric">
+              <span>Utilizadores registados</span>
+              <strong id="clientUserTotal">0</strong>
+            </article>
+            <article class="panel client-user-metric">
+              <span>Contas activas</span>
+              <strong id="clientUserActive">0</strong>
+            </article>
+            <article class="panel client-user-metric">
+              <span>Clientes com acesso</span>
+              <strong id="clientUserClients">0</strong>
+            </article>
+          </section>
+          <section class="panel client-users-panel" aria-labelledby="clientUserChartTitle">
+            <div class="client-users-toolbar">
+              <div><h2 id="clientUserChartTitle">Registo de utilizadores</h2><p>Novas contas nos últimos seis meses</p></div>
+            </div>
+            <svg class="client-user-chart" id="clientUserChart" viewBox="0 0 720 230" role="img" aria-label="Gráfico de registo de utilizadores"></svg>
           </section>
           <section class="panel client-users-panel" aria-labelledby="clientUsersTitle">
             <div class="client-users-toolbar">
@@ -43,7 +63,7 @@
             </div>
             <div class="table-scroll">
               <table class="users-table">
-                <thead><tr><th>Utilizador</th><th>Cliente</th><th>Estado</th><th>Criado em</th><th><span class="visually-hidden">Acções</span></th></tr></thead>
+                <thead><tr><th>Utilizador</th><th>Cliente</th><th>Permissões</th><th>Estado</th><th>Criado em</th><th><span class="visually-hidden">Acções</span></th></tr></thead>
                 <tbody id="clientUserRows"></tbody>
               </table>
             </div>
@@ -56,23 +76,60 @@
     <dialog class="client-user-dialog" id="clientUserDialog" aria-labelledby="clientUserDialogTitle">
       <form id="clientUserForm">
         <div class="dialog-heading">
-          <div><h2 id="clientUserDialogTitle">Criar utilizador do cliente</h2><p>A conta terá acesso apenas ao portal e aos documentos do cliente seleccionado.</p></div>
+          <div><h2 id="clientUserDialogTitle">Criar utilizador do cliente</h2><p>As permissões são individuais e não alteram os perfis dos utilizadores da empresa.</p></div>
           <button class="dialog-close" id="closeClientUserDialog" type="button" aria-label="Fechar janela">×</button>
         </div>
         <label for="clientUserClient">Cliente</label>
         <select id="clientUserClient" name="clientId" required></select>
         <label for="clientUserName">Nome completo</label>
         <input id="clientUserName" name="fullName" autocomplete="name" maxlength="200" required />
+        <label for="clientUserTaxNumber">NIF do utilizador</label>
+        <input id="clientUserTaxNumber" name="personalTaxNumber" inputmode="numeric" autocomplete="off" maxlength="50" />
         <label for="clientUserEmail">E-mail de início de sessão</label>
         <input id="clientUserEmail" name="email" type="email" autocomplete="email" maxlength="254" required />
-        <label for="clientUserPassword">Palavra-passe (mínimo 8 caracteres)</label>
-        <input id="clientUserPassword" name="password" type="password" autocomplete="new-password" minlength="8" required />
+        <label for="clientUserPassword">Palavra-passe <span id="clientUserPasswordHint">(mínimo 8 caracteres)</span></label>
+        <input id="clientUserPassword" name="password" type="password" autocomplete="new-password" minlength="8" />
+        <label for="clientUserStatus">Estado da conta</label>
+        <select id="clientUserStatus" name="status"><option value="active">Activo</option><option value="inactive">Inactivo</option></select>
+        <fieldset class="client-user-permissions">
+          <legend>Permissões de utilização da aplicação</legend>
+          <div id="clientUserPermissions"></div>
+        </fieldset>
         <p class="client-users-feedback" id="clientUserFormFeedback" role="alert"></p>
         <div class="dialog-actions">
           <button class="button button-secondary" id="cancelClientUserDialog" type="button">Cancelar</button>
           <button class="button button-primary" id="saveClientUser" type="submit">Criar conta</button>
         </div>
       </form>
+    </dialog>
+    <dialog class="client-user-dialog client-user-details-dialog" id="clientUserDetailsDialog" aria-labelledby="clientUserDetailsTitle">
+      <div>
+        <div class="dialog-heading">
+          <div><h2 id="clientUserDetailsTitle">Detalhes do utilizador</h2><p id="clientUserDetailsSummary"></p></div>
+          <button class="dialog-close" id="closeClientUserDetails" type="button" aria-label="Fechar janela">×</button>
+        </div>
+        <section>
+          <h3>Dados do cliente</h3>
+          <dl class="client-user-detail-list" id="clientUserDetails"></dl>
+        </section>
+        <section>
+          <h3>Permissões atribuídas</h3>
+          <div class="client-user-permission-chips" id="clientUserPermissionSummary"></div>
+        </section>
+        <section>
+          <h3>Subscrições da aplicação</h3>
+          <div class="table-scroll"><table class="users-table"><thead><tr><th>Subscrição</th><th>Estado</th><th>Periodicidade</th><th>Próxima cobrança</th><th>Valor</th></tr></thead><tbody id="clientUserSubscriptions"></tbody></table></div>
+        </section>
+        <section>
+          <h3>Histórico de pagamentos</h3>
+          <div class="table-scroll"><table class="users-table"><thead><tr><th>Data</th><th>Referência</th><th>Estado</th><th>Método</th><th>Valor</th></tr></thead><tbody id="clientUserPayments"></tbody></table></div>
+        </section>
+        <p class="client-users-feedback" id="clientUserDetailsFeedback" role="status"></p>
+        <div class="dialog-actions">
+          <button class="button button-secondary" id="closeClientUserDetailsFooter" type="button">Fechar</button>
+          <button class="button button-primary" id="editClientUserFromDetails" type="button">Editar utilizador</button>
+        </div>
+      </div>
     </dialog>
   </body>
 </html>

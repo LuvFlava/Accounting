@@ -26,9 +26,27 @@
       </header>
       <main class="page-content client-portal-content">
         <section class="page-heading">
-          <div><h1 id="portalClientName">Portal do cliente</h1><p id="portalContact"></p></div>
+          <div><h1 id="portalClientName">Área do cliente</h1><p id="portalContact"></p></div>
         </section>
-        <section class="panel client-users-panel" aria-labelledby="portalInvoicesTitle">
+        <p class="client-users-feedback" id="portalWorkspaceFeedback" role="status" aria-live="polite"></p>
+        <section class="client-user-overview" id="portalSummary" hidden aria-label="Resumo da conta">
+          <article class="panel client-user-metric"><span>Facturas disponíveis</span><strong id="portalInvoiceCount">0</strong></article>
+          <article class="panel client-user-metric"><span>Subscrições</span><strong id="portalSubscriptionCount">0</strong></article>
+          <article class="panel client-user-metric"><span>Pagamentos registados</span><strong id="portalPaymentCount">0</strong></article>
+        </section>
+        <section class="panel client-users-panel" id="portalClientSection" aria-labelledby="portalClientTitle" hidden>
+          <div class="client-users-toolbar"><h2 id="portalClientTitle">Dados do cliente</h2></div>
+          <form id="portalClientForm" class="portal-client-form" hidden>
+            <label for="portalClientEmail">E-mail</label><input id="portalClientEmail" name="email" type="email" maxlength="254" />
+            <label for="portalClientPhone">Telefone</label><input id="portalClientPhone" name="phone" maxlength="30" />
+            <label for="portalClientTaxNumber">NIF</label><input id="portalClientTaxNumber" name="taxNumber" maxlength="50" />
+            <label for="portalClientCity">Cidade</label><input id="portalClientCity" name="city" maxlength="100" />
+            <label for="portalClientAddress">Endereço</label><input id="portalClientAddress" name="address" maxlength="300" />
+            <div class="dialog-actions"><button class="button button-primary" type="submit">Guardar dados</button></div>
+          </form>
+          <dl class="client-user-detail-list" id="portalClientDetails"></dl>
+        </section>
+        <section class="panel client-users-panel" id="portalInvoicesSection" aria-labelledby="portalInvoicesTitle" hidden>
           <div class="client-users-toolbar">
             <h2 id="portalInvoicesTitle">As minhas facturas</h2>
           </div>
@@ -39,6 +57,20 @@
             </table>
           </div>
           <p class="client-users-feedback" id="portalFeedback" role="status" aria-live="polite"></p>
+        </section>
+        <section class="panel client-users-panel" id="portalSubscriptionsSection" aria-labelledby="portalSubscriptionsTitle" hidden>
+          <div class="client-users-toolbar"><h2 id="portalSubscriptionsTitle">As minhas subscrições</h2></div>
+          <div class="table-scroll"><table class="users-table">
+            <thead><tr><th>Subscrição</th><th>Estado</th><th>Periodicidade</th><th>Início</th><th>Próxima cobrança</th><th>Valor</th></tr></thead>
+            <tbody id="portalSubscriptionRows"></tbody>
+          </table></div>
+        </section>
+        <section class="panel client-users-panel" id="portalPaymentsSection" aria-labelledby="portalPaymentsTitle" hidden>
+          <div class="client-users-toolbar"><h2 id="portalPaymentsTitle">Os meus pagamentos</h2></div>
+          <div class="table-scroll"><table class="users-table">
+            <thead><tr><th>Data</th><th>Referência</th><th>Estado</th><th>Método</th><th>Valor</th></tr></thead>
+            <tbody id="portalPaymentRows"></tbody>
+          </table></div>
         </section>
       </main>
     </div>

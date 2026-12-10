@@ -35,6 +35,10 @@
     "logistica", "agt", "relatorios", "workflow", "utilizadores", "utilizadores-clientes",
     "empresas",
   ];
+  const clientWorkspacePermissions = [
+    "dashboard.view", "clients.view", "clients.manage", "invoices.view",
+    "payments.view", "subscriptions.view", "portal.view",
+  ];
   const demoRequested = new URLSearchParams(window.location.search).get("demo") === "1";
   const demoAppPath = window.location.pathname.toLocaleLowerCase().includes("/admin/");
   const localDemoHosts = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
@@ -177,7 +181,7 @@
 
       const permissions = [...new Set([
         ...Object.values(pageRoutes).map(([permission]) => permission),
-        "portal.view",
+        "portal.view", "client_users.manage",
       ])];
       const isClientPortal = window.location.pathname.toLocaleLowerCase()
         .endsWith("/client-portal.html");
@@ -221,7 +225,8 @@
         return null;
       }
       if (pageName === "client-portal") {
-        if (user.clientId == null || !hasPermission(user, "portal.view")) {
+        if (user.clientId == null
+          || !clientWorkspacePermissions.some((permission) => hasPermission(user, permission))) {
           redirectToFirstAllowedPage(user);
           return null;
         }

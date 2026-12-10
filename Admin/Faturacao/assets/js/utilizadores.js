@@ -558,7 +558,12 @@ userForm.addEventListener("submit", async function (event) {
         renderUsers();
         showToast(editingUserId ? "Dados actualizados." : "Utilizador criado.");
     } catch (error) {
-        showToast(error.message);
+        if (error.code === "duplicate_user") {
+            userEmail.setCustomValidity(window.finoraTranslate("Este e-mail já está registado numa conta."));
+            userEmail.reportValidity();
+        } else {
+            showToast(error.message);
+        }
     }
 });
 

@@ -1,0 +1,71 @@
+.companies-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#createCompanyButton[hidden] {
+  display: none;
+}
+
+.companies-panel {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.companies-panel .invoices-heading {
+  padding: 16px;
+}
+
+.company-parent-label,
+.company-parent-note,
+.company-admin-note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.companies-table {
+  min-width: 640px;
+}
+
+.company-tree-name {
+  display: inline-block;
+  min-width: max-content;
+}
+
+.company-dialog {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.company-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.company-admin-fields {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 2px 0 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.company-admin-fields legend {
+  padding: 0 5px;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.company-admin-note {
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .companies-metrics,
+  .company-form-grid {
+    grid-template-columns: 1fr;
+  }
+}

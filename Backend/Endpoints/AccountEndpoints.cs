@@ -127,6 +127,10 @@ public static class AccountEndpoints
                     GetAuthenticatedUser(httpContext).CompanyId, request, cancellationToken);
                 return Results.Created($"/api/v1/users/{created.Id}", new { data = created });
             }
+            catch (DuplicateUserEmailException)
+            {
+                return Conflict("duplicate_user", "A user with this email already exists.");
+            }
             catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
             {
                 return Conflict("duplicate_user", "A user with this email already exists in the company.");
@@ -153,6 +157,10 @@ public static class AccountEndpoints
                 var updated = await accounts.UpdateCompanyUserAsync(
                     GetAuthenticatedUser(httpContext).CompanyId, id, request, cancellationToken);
                 return updated is null ? Results.NotFound() : Results.Ok(new { data = updated });
+            }
+            catch (DuplicateUserEmailException)
+            {
+                return Conflict("duplicate_user", "A user with this email already exists.");
             }
             catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
             {
@@ -305,6 +313,26 @@ public static class AccountEndpoints
             return Results.Ok(new { data = users });
         }).WithSummary("List client portal user accounts.");
 
+        api.MapGet("/client-users/permission-options", async (
+            IAccountService accounts,
+            CancellationToken cancellationToken) =>
+        {
+            var permissions = await accounts.GetClientUserPermissionsAsync(cancellationToken);
+            return Results.Ok(new { data = permissions });
+        }).WithSummary("List permissions available to individual client application accounts.");
+
+        api.MapGet("/client-users/{id:int}", async (
+            int id,
+            HttpContext httpContext,
+            IAccountService accounts,
+            CancellationToken cancellationToken) =>
+        {
+            if (id < 1) return Invalid("id", "The user ID must be positive.");
+            var user = await accounts.GetClientUserAsync(
+                GetAuthenticatedUser(httpContext).CompanyId, id, cancellationToken);
+            return user is null ? Results.NotFound() : Results.Ok(new { data = user });
+        }).WithSummary("Return a client user, permissions, and linked billing history.");
+
         api.MapPost("/client-users", async (
             CreateClientUserRequest request,
             HttpContext httpContext,
@@ -312,13 +340,21 @@ public static class AccountEndpoints
             CancellationToken cancellationToken) =>
         {
             if (request.ClientId < 1 || !ValidText(request.FullName, 200)
-                || !ValidEmail(request.Email) || !ValidPassword(request.Password))
-                return Invalid("user", "Select a client and provide a name, valid email, and password of at least 8 characters.");
+                || !ValidEmail(request.Email) || !ValidPassword(request.Password)
+                || !ValidOptionalText(request.PersonalTaxNumber, 50, out var personalTaxNumber)
+                || request.Permissions is null || request.Permissions.Length == 0)
+                return Invalid("user", "Select a client, at least one permission, and provide a name, valid email, and password of at least 8 characters.");
             try
             {
                 var created = await accounts.CreateClientUserAsync(
-                    GetAuthenticatedUser(httpContext).CompanyId, request, cancellationToken);
+                    GetAuthenticatedUser(httpContext).CompanyId,
+                    request with { PersonalTaxNumber = personalTaxNumber },
+                    cancellationToken);
                 return Results.Created($"/api/v1/client-users/{created.Id}", new { data = created });
+            }
+            catch (DuplicateUserEmailException)
+            {
+                return Conflict("duplicate_user", "A user with this email already exists.");
             }
             catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
             {
@@ -326,9 +362,45 @@ public static class AccountEndpoints
             }
             catch (ArgumentException exception)
             {
-                return Invalid("clientId", exception.Message);
+                return Invalid("user", exception.Message);
             }
-        }).WithSummary("Create a read-only account linked to a client record.");
+        }).WithSummary("Create an individually permissioned account linked to a client record.");
+
+        api.MapPut("/client-users/{id:int}", async (
+            int id,
+            UpdateClientUserRequest request,
+            HttpContext httpContext,
+            IAccountService accounts,
+            CancellationToken cancellationToken) =>
+        {
+            if (id < 1 || request.ClientId < 1 || !ValidText(request.FullName, 200)
+                || !ValidEmail(request.Email)
+                || !ValidOptionalText(request.PersonalTaxNumber, 50, out var personalTaxNumber)
+                || (!string.IsNullOrEmpty(request.Password) && !ValidPassword(request.Password))
+                || request.Status is not ("active" or "inactive")
+                || request.Permissions is null || request.Permissions.Length == 0)
+                return Invalid("user", "Provide a valid client, name, email, status, and at least one permission. Optional passwords must be at least 8 characters.");
+            try
+            {
+                var updated = await accounts.UpdateClientUserAsync(
+                    GetAuthenticatedUser(httpContext).CompanyId, id,
+                    request with { PersonalTaxNumber = personalTaxNumber },
+                    cancellationToken);
+                return updated is null ? Results.NotFound() : Results.Ok(new { data = updated });
+            }
+            catch (DuplicateUserEmailException)
+            {
+                return Conflict("duplicate_user", "A user with this email already exists.");
+            }
+            catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                return Conflict("duplicate_user", "A user with this email already exists in the company.");
+            }
+            catch (ArgumentException exception)
+            {
+                return Invalid("user", exception.Message);
+            }
+        }).WithSummary("Update a client application's account and direct permissions.");
 
         api.MapDelete("/client-users/{id:int}", async (
             int id,
@@ -351,6 +423,37 @@ public static class AccountEndpoints
                 GetAuthenticatedUser(httpContext), cancellationToken);
             return portal is null ? Results.Forbid() : Results.Ok(new { data = portal });
         }).WithSummary("Return only the signed-in client's own details and invoices.");
+
+        api.MapGet("/client-workspace", async (
+            HttpContext httpContext,
+            IAccountService accounts,
+            CancellationToken cancellationToken) =>
+        {
+            var workspace = await accounts.GetClientWorkspaceAsync(
+                GetAuthenticatedUser(httpContext), cancellationToken);
+            return workspace is null ? Results.Forbid() : Results.Ok(new { data = workspace });
+        }).WithSummary("Return only the signed-in client's permitted workspace data.");
+
+        api.MapPut("/client-workspace/client", async (
+            UpdateClientProfileRequest request,
+            HttpContext httpContext,
+            IAccountService accounts,
+            CancellationToken cancellationToken) =>
+        {
+            if (!ValidOptionalText(request.Email, 254, out var email)
+                || (email is not null && !ValidEmail(email))
+                || !ValidOptionalText(request.Phone, 30, out var phone)
+                || !ValidOptionalText(request.TaxNumber, 50, out var taxNumber)
+                || !ValidOptionalText(request.City, 100, out var city)
+                || !ValidOptionalText(request.Address, 300, out var address))
+                return Invalid("client", "Client contact details exceed their allowed lengths or contain an invalid email.");
+            var user = GetAuthenticatedUser(httpContext);
+            var updated = await accounts.UpdateClientWorkspaceAsync(
+                user,
+                request with { Email = email, Phone = phone, TaxNumber = taxNumber, City = city, Address = address },
+                cancellationToken);
+            return updated ? Results.NoContent() : Results.NotFound();
+        }).WithSummary("Update the signed-in client's own contact details.");
     }
 
     public static AuthenticatedUser GetAuthenticatedUser(HttpContext httpContext) =>
@@ -394,6 +497,12 @@ public static class AccountEndpoints
 
     private static bool ValidText(string? value, int maximumLength) =>
         !string.IsNullOrWhiteSpace(value) && value.Trim().Length <= maximumLength;
+
+    private static bool ValidOptionalText(string? value, int maximumLength, out string? result)
+    {
+        result = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        return result is null || result.Length <= maximumLength;
+    }
 
     private static bool ValidPassword(string? value) => value is { Length: >= 8 and <= 256 };
 

@@ -20,8 +20,7 @@
     <!-- EXISTING STYLES -->
     <link rel="stylesheet" href="assets/dashboard.css">
 
-    <!-- CLIENTS STYLES -->
-    <link rel="stylesheet" href="assets/logistica.css">
+    <link rel="stylesheet" href="assets/clients.css">
 
     <!-- EXISTING APP CONTROLS -->
     <link rel="stylesheet" href="../../Assets/app-controls.css">
@@ -30,7 +29,7 @@
     <script src="assets/js/auth-guard.js" defer></script>
     <script src="../../Assets/app-controls.js" defer></script>
     <script src="assets/js/sidebar.js" defer></script>
-    <script src="assets/js/logistica.js" defer></script>
+    <script src="assets/js/clientes.js" defer></script>
 </head>
 
 <body>
@@ -354,6 +353,7 @@
                 </svg>
 
                 <input type="search"
+                       id="globalSearch"
                        placeholder="Pesquisar clientes"
                        aria-label="Pesquisar clientes">
 
@@ -401,6 +401,7 @@
 
                     <button class="button button-secondary"
                             id="exportClients"
+                            data-requires-permission="clients.view"
                             type="button">
 
                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -414,6 +415,7 @@
 
                     <button class="button button-primary"
                             id="addClientButton"
+                            data-requires-permission="clients.manage"
                             type="button">
 
                         <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -13,6 +13,8 @@ public interface IAccountService
     Task<AuthenticatedUser?> GetSessionAsync(string? token, CancellationToken cancellationToken);
     Task LogoutAsync(string? token, CancellationToken cancellationToken);
     Task<IReadOnlyList<CompanyUserResponse>> GetCompanyUsersAsync(int companyId, CancellationToken cancellationToken);
+    Task<RegisteredCompanyResponse> CreateChildCompanyAsync(
+        int parentCompanyId, CompanyRegistrationRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<AccessProfileResponse>> GetProfilesAsync(int companyId, CancellationToken cancellationToken);
     Task<IReadOnlyList<PermissionResponse>> GetPermissionsAsync(CancellationToken cancellationToken);
     Task<CompanyUserResponse> CreateCompanyUserAsync(
@@ -29,10 +31,19 @@ public interface IAccountService
         int companyId, int profileId, int? replacementProfileId, CancellationToken cancellationToken);
     Task<IReadOnlyList<ClientOptionResponse>> GetClientsForUsersAsync(int companyId, CancellationToken cancellationToken);
     Task<IReadOnlyList<ClientUserResponse>> GetClientUsersAsync(int companyId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ClientUserPermissionResponse>> GetClientUserPermissionsAsync(CancellationToken cancellationToken);
+    Task<ClientUserDetailResponse?> GetClientUserAsync(
+        int companyId, int userId, CancellationToken cancellationToken);
     Task<ClientUserResponse> CreateClientUserAsync(
         int companyId, CreateClientUserRequest request, CancellationToken cancellationToken);
+    Task<ClientUserResponse?> UpdateClientUserAsync(
+        int companyId, int userId, UpdateClientUserRequest request, CancellationToken cancellationToken);
     Task<bool> DeleteClientUserAsync(int companyId, int userId, CancellationToken cancellationToken);
     Task<ClientPortalResponse?> GetClientPortalAsync(AuthenticatedUser user, CancellationToken cancellationToken);
+    Task<ClientUserDetailResponse?> GetClientWorkspaceAsync(
+        AuthenticatedUser user, CancellationToken cancellationToken);
+    Task<bool> UpdateClientWorkspaceAsync(
+        AuthenticatedUser user, UpdateClientProfileRequest request, CancellationToken cancellationToken);
 }
 
 public sealed class AccountService(string connectionString) : IAccountService
@@ -46,6 +57,21 @@ public sealed class AccountService(string connectionString) : IAccountService
         "workflows.manage", "users.view", "users.manage", "profiles.manage", "settings.view", "client_users.view",
         "client_users.manage"
     ];
+
+    private static readonly ClientUserPermissionResponse[] ClientUserPermissionCatalog =
+    [
+        new("dashboard.view", "Aceder ao painel"),
+        new("clients.view", "Consultar os dados do cliente"),
+        new("clients.manage", "Actualizar os dados do próprio cliente"),
+        new("invoices.view", "Consultar facturas"),
+        new("payments.view", "Consultar pagamentos"),
+        new("subscriptions.view", "Consultar subscrições"),
+        new("portal.view", "Aceder ao portal do cliente")
+    ];
+
+    private static readonly HashSet<string> ClientUserPermissionCodes =
+        ClientUserPermissionCatalog.Select(permission => permission.Code)
+            .ToHashSet(StringComparer.Ordinal);
 
     private static readonly PermissionResponse[] PermissionCatalog =
     [
@@ -212,8 +238,13 @@ public sealed class AccountService(string connectionString) : IAccountService
             FROM auth_sessions AS session
             INNER JOIN app_users AS u ON u.user_id = session.user_id
             LEFT JOIN access_profiles AS p ON p.profile_id = u.profile_id
-            LEFT JOIN profile_permissions AS profile_permission ON profile_permission.profile_id = p.profile_id
-            LEFT JOIN permissions AS permission ON permission.permission_id = profile_permission.permission_id
+            LEFT JOIN profile_permissions AS profile_permission
+                ON profile_permission.profile_id = p.profile_id AND u.client_id IS NULL
+            LEFT JOIN client_user_permissions AS client_permission
+                ON client_permission.user_id = u.user_id AND u.client_id IS NOT NULL
+            LEFT JOIN permissions AS permission
+                ON permission.permission_id = COALESCE(
+                    client_permission.permission_id, profile_permission.permission_id)
             WHERE session.token_hash = @tokenHash
               AND session.expires_at > CURRENT_TIMESTAMP
               AND u.status = 'active'
@@ -299,6 +330,7 @@ public sealed class AccountService(string connectionString) : IAccountService
     {
         await using var connection = await OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await EnsureEmailIsAvailableAsync(connection, transaction, request.Email, 0, cancellationToken);
         await EnsureProfileAsync(connection, transaction, companyId, request.ProfileId, cancellationToken);
         int userId;
         await using (var command = new NpgsqlCommand("""
@@ -318,11 +350,100 @@ public sealed class AccountService(string connectionString) : IAccountService
         return (await GetCompanyUserAsync(companyId, userId, cancellationToken))!;
     }
 
+    public async Task<RegisteredCompanyResponse> CreateChildCompanyAsync(
+        int parentCompanyId, CompanyRegistrationRequest request, CancellationToken cancellationToken)
+    {
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await using (var duplicateCompanyCommand = new NpgsqlCommand("""
+            SELECT EXISTS (
+                SELECT 1 FROM companies
+                WHERE lower(btrim(name)) = lower(btrim(@name))
+                   OR (@taxNumber <> ''
+                       AND tax_number IS NOT NULL
+                       AND lower(btrim(tax_number)) = lower(btrim(@taxNumber)))
+            );
+            """, connection, transaction))
+        {
+            duplicateCompanyCommand.Parameters.AddWithValue("name", request.Name.Trim());
+            duplicateCompanyCommand.Parameters.AddWithValue("taxNumber", request.TaxNumber?.Trim() ?? "");
+            if ((bool)(await duplicateCompanyCommand.ExecuteScalarAsync(cancellationToken))!)
+                throw new DuplicateCompanyException();
+        }
+        await EnsureEmailIsAvailableAsync(
+            connection, transaction, request.AdminEmail, 0, cancellationToken);
+
+        int companyId;
+        DateTime createdAt;
+        await using (var companyCommand = new NpgsqlCommand("""
+            INSERT INTO companies (parent_company_id, name, tax_number, email, phone)
+            VALUES (@parentCompanyId, @name, NULLIF(@taxNumber, ''), NULLIF(@email, ''), NULLIF(@phone, ''))
+            RETURNING company_id, created_at;
+            """, connection, transaction))
+        {
+            companyCommand.Parameters.AddWithValue("parentCompanyId", parentCompanyId);
+            companyCommand.Parameters.AddWithValue("name", request.Name.Trim());
+            companyCommand.Parameters.AddWithValue("taxNumber", request.TaxNumber?.Trim() ?? "");
+            companyCommand.Parameters.AddWithValue("email", request.Email?.Trim() ?? "");
+            companyCommand.Parameters.AddWithValue("phone", request.Phone?.Trim() ?? "");
+            await using var reader = await companyCommand.ExecuteReaderAsync(cancellationToken);
+            await reader.ReadAsync(cancellationToken);
+            companyId = reader.GetInt32(0);
+            createdAt = reader.GetDateTime(1);
+        }
+
+        var masterProfileId = await InsertProfileAsync(
+            connection, transaction, companyId, "Master", "Full control over all company modules.",
+            AllCompanyPermissions, cancellationToken);
+        await InsertProfileAsync(
+            connection, transaction, companyId, "Administrator", "Full access to all company modules.",
+            AllCompanyPermissions, cancellationToken);
+        await InsertProfileAsync(
+            connection, transaction, companyId, "Gestora", "Manage billing, clients, and reports.",
+            [
+                "dashboard.view", "invoices.view", "invoices.manage", "clients.view", "clients.manage",
+                "companies.view", "products.view", "products.manage", "payments.view", "payments.manage",
+                "subscriptions.view", "subscriptions.manage", "logistics.view", "agt.view", "reports.view",
+                "history.view", "workflows.view", "workflows.manage", "users.view", "users.manage",
+                "profiles.manage", "client_users.view", "client_users.manage"
+            ], cancellationToken);
+        await InsertProfileAsync(
+            connection, transaction, companyId, "Contabilista", "Manage invoices and view client records.",
+            [
+                "dashboard.view", "invoices.view", "invoices.manage", "clients.view",
+                "products.view", "payments.view", "reports.view"
+            ], cancellationToken);
+        await InsertProfileAsync(
+            connection, transaction, companyId, "Client portal", "Read-only access to the client's own records.",
+            ["portal.view"], cancellationToken);
+
+        int adminUserId;
+        await using (var userCommand = new NpgsqlCommand("""
+            INSERT INTO app_users (company_id, profile_id, full_name, email, status)
+            VALUES (@companyId, @profileId, @fullName, @email, 'active')
+            RETURNING user_id;
+            """, connection, transaction))
+        {
+            userCommand.Parameters.AddWithValue("companyId", companyId);
+            userCommand.Parameters.AddWithValue("profileId", masterProfileId);
+            userCommand.Parameters.AddWithValue("fullName", request.AdminFullName.Trim());
+            userCommand.Parameters.AddWithValue("email", request.AdminEmail.Trim());
+            adminUserId = (int)(await userCommand.ExecuteScalarAsync(cancellationToken))!;
+        }
+        await InsertPasswordAsync(
+            connection, transaction, adminUserId, request.AdminPassword, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new RegisteredCompanyResponse(
+            companyId, parentCompanyId, request.Name.Trim(), request.TaxNumber?.Trim(),
+            request.Email?.Trim(), request.Phone?.Trim(), createdAt);
+    }
+
     public async Task<CompanyUserResponse?> UpdateCompanyUserAsync(
         int companyId, int userId, UpdateCompanyUserRequest request, CancellationToken cancellationToken)
     {
         await using var connection = await OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await EnsureEmailIsAvailableAsync(connection, transaction, request.Email, userId, cancellationToken);
         await EnsureProfileAsync(connection, transaction, companyId, request.ProfileId, cancellationToken);
         await using (var command = new NpgsqlCommand("""
             UPDATE app_users
@@ -483,10 +604,18 @@ public sealed class AccountService(string connectionString) : IAccountService
     {
         await using var connection = await OpenConnectionAsync(cancellationToken);
         await using var command = new NpgsqlCommand("""
-            SELECT u.user_id, u.full_name, u.email, u.status, c.client_id, c.name, u.created_at
+            SELECT u.user_id, u.full_name, u.email, u.personal_tax_number, u.status,
+                   c.client_id, c.name, u.created_at,
+                   COALESCE(array_agg(DISTINCT permission.code)
+                       FILTER (WHERE permission.code IS NOT NULL), ARRAY[]::varchar[])
             FROM app_users AS u
             INNER JOIN clients AS c ON c.client_id = u.client_id
+            LEFT JOIN client_user_permissions AS client_permission
+                ON client_permission.user_id = u.user_id
+            LEFT JOIN permissions AS permission
+                ON permission.permission_id = client_permission.permission_id
             WHERE u.company_id = @companyId AND u.client_id IS NOT NULL
+            GROUP BY u.user_id, c.client_id, c.name
             ORDER BY c.name, u.full_name;
             """, connection);
         command.Parameters.AddWithValue("companyId", companyId);
@@ -494,21 +623,144 @@ public sealed class AccountService(string connectionString) : IAccountService
         var users = new List<ClientUserResponse>();
         while (await reader.ReadAsync(cancellationToken))
             users.Add(new ClientUserResponse(
-                reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
-                reader.GetInt32(4), reader.GetString(5), ReadDateTimeOffset(reader, 6)));
+                reader.GetInt32(0), reader.GetString(1), reader.GetString(2), NullableString(reader, 3),
+                reader.GetString(4), reader.GetInt32(5), reader.GetString(6),
+                ReadDateTimeOffset(reader, 7), reader.GetFieldValue<string[]>(8)));
         return users;
+    }
+
+    public Task<IReadOnlyList<ClientUserPermissionResponse>> GetClientUserPermissionsAsync(
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ClientUserPermissionResponse>>(ClientUserPermissionCatalog);
+
+    public async Task<ClientUserDetailResponse?> GetClientUserAsync(
+        int companyId, int userId, CancellationToken cancellationToken)
+    {
+        var user = (await GetClientUsersAsync(companyId, cancellationToken))
+            .FirstOrDefault(candidate => candidate.Id == userId);
+        if (user is null) return null;
+
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var clientCommand = new NpgsqlCommand("""
+            SELECT email, phone, tax_number, city, address
+            FROM clients
+            WHERE client_id = @clientId AND company_id = @companyId;
+            """, connection);
+        clientCommand.Parameters.AddWithValue("clientId", user.ClientId);
+        clientCommand.Parameters.AddWithValue("companyId", companyId);
+        await using var clientReader = await clientCommand.ExecuteReaderAsync(cancellationToken);
+        if (!await clientReader.ReadAsync(cancellationToken)) return null;
+        var client = new ClientUserClientResponse(
+            user.ClientName, NullableString(clientReader, 0), NullableString(clientReader, 1),
+            NullableString(clientReader, 2), NullableString(clientReader, 3), NullableString(clientReader, 4));
+        await clientReader.CloseAsync();
+
+        var subscriptions = new List<ClientSubscriptionResponse>();
+        await using (var command = new NpgsqlCommand("""
+            SELECT subscription_id, name, amount, currency, billing_interval, status,
+                   started_at, next_billing_at, ended_at
+            FROM subscriptions
+            WHERE client_id = @clientId
+            ORDER BY created_at DESC, subscription_id DESC
+            LIMIT 100;
+            """, connection))
+        {
+            command.Parameters.AddWithValue("clientId", user.ClientId);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                subscriptions.Add(new ClientSubscriptionResponse(
+                    reader.GetInt32(0), reader.GetString(1), reader.GetDecimal(2),
+                    reader.GetString(3).Trim(), reader.GetString(4), reader.GetString(5),
+                    DateOnly.FromDateTime(reader.GetDateTime(6)),
+                    reader.IsDBNull(7) ? null : DateOnly.FromDateTime(reader.GetDateTime(7)),
+                    reader.IsDBNull(8) ? null : DateOnly.FromDateTime(reader.GetDateTime(8))));
+        }
+
+        var payments = new List<ClientPaymentResponse>();
+        await using (var command = new NpgsqlCommand("""
+            SELECT payment.payment_id, invoice.invoice_number, subscription.name,
+                   payment.amount, payment.currency, payment.method, payment.reference,
+                   payment.status, payment.paid_at, payment.created_at
+            FROM payments AS payment
+            LEFT JOIN invoices AS invoice ON invoice.invoice_id = payment.invoice_id
+            LEFT JOIN subscriptions AS subscription ON subscription.subscription_id = payment.subscription_id
+            WHERE payment.client_id = @clientId
+            ORDER BY payment.created_at DESC, payment.payment_id DESC
+            LIMIT 100;
+            """, connection))
+        {
+            command.Parameters.AddWithValue("clientId", user.ClientId);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                payments.Add(new ClientPaymentResponse(
+                    reader.GetInt32(0), NullableString(reader, 1), NullableString(reader, 2),
+                    reader.GetDecimal(3), reader.GetString(4).Trim(), NullableString(reader, 5),
+                    NullableString(reader, 6), reader.GetString(7),
+                    ReadNullableDateTimeOffset(reader, 8), ReadDateTimeOffset(reader, 9)));
+        }
+
+        var portal = await GetClientPortalAsync(
+            new AuthenticatedUser(user.Id, companyId, user.ClientId, user.FullName, user.Email,
+                null, null, user.Permissions),
+            cancellationToken);
+        return portal is null
+            ? null
+            : new ClientUserDetailResponse(
+                user, client, portal.Invoices, subscriptions, payments);
+    }
+
+    public async Task<ClientUserDetailResponse?> GetClientWorkspaceAsync(
+        AuthenticatedUser user, CancellationToken cancellationToken)
+    {
+        if (user.ClientId is null) return null;
+        var detail = await GetClientUserAsync(user.CompanyId, user.Id, cancellationToken);
+        if (detail is null) return null;
+        var permissions = user.Permissions.ToHashSet(StringComparer.Ordinal);
+        var canViewInvoices = permissions.Overlaps(["invoices.view", "portal.view"]);
+        var canViewClientDetails = permissions.Overlaps(
+            ["clients.view", "clients.manage", "portal.view"]);
+        return detail with
+        {
+            Client = canViewClientDetails
+                ? detail.Client
+                : detail.Client with { Email = null, Phone = null, TaxNumber = null, City = null, Address = null },
+            Invoices = canViewInvoices ? detail.Invoices : [],
+            Subscriptions = permissions.Contains("subscriptions.view") ? detail.Subscriptions : [],
+            Payments = permissions.Contains("payments.view") ? detail.Payments : []
+        };
+    }
+
+    public async Task<bool> UpdateClientWorkspaceAsync(
+        AuthenticatedUser user, UpdateClientProfileRequest request, CancellationToken cancellationToken)
+    {
+        if (user.ClientId is null) return false;
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("""
+            UPDATE clients
+            SET email = @email, phone = @phone, tax_number = @taxNumber,
+                city = @city, address = @address
+            WHERE client_id = @clientId AND company_id = @companyId;
+            """, connection);
+        command.Parameters.AddWithValue("clientId", user.ClientId.Value);
+        command.Parameters.AddWithValue("companyId", user.CompanyId);
+        AddNullable(command, "email", NpgsqlTypes.NpgsqlDbType.Varchar, request.Email);
+        AddNullable(command, "phone", NpgsqlTypes.NpgsqlDbType.Varchar, request.Phone);
+        AddNullable(command, "taxNumber", NpgsqlTypes.NpgsqlDbType.Varchar, request.TaxNumber);
+        AddNullable(command, "city", NpgsqlTypes.NpgsqlDbType.Varchar, request.City);
+        AddNullable(command, "address", NpgsqlTypes.NpgsqlDbType.Varchar, request.Address);
+        return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
     public async Task<ClientUserResponse> CreateClientUserAsync(
         int companyId, CreateClientUserRequest request, CancellationToken cancellationToken)
     {
+        ValidateClientUserPermissionCodes(request.Permissions);
         await using var connection = await OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await EnsureEmailIsAvailableAsync(connection, transaction, request.Email, 0, cancellationToken);
         await using var clientCommand = new NpgsqlCommand("""
-            SELECT c.name, p.profile_id
+            SELECT c.name
             FROM clients AS c
-            INNER JOIN access_profiles AS p
-                ON p.company_id = c.company_id AND p.name = 'Client portal'
             WHERE c.client_id = @clientId AND c.company_id = @companyId;
             """, connection, transaction);
         clientCommand.Parameters.AddWithValue("clientId", request.ClientId);
@@ -517,32 +769,93 @@ public sealed class AccountService(string connectionString) : IAccountService
         if (!await clientReader.ReadAsync(cancellationToken))
             throw new ArgumentException("The selected client is not available for this company.");
         var clientName = clientReader.GetString(0);
-        var profileId = clientReader.GetInt32(1);
         await clientReader.CloseAsync();
 
         int userId;
         DateTimeOffset createdAt;
         await using (var command = new NpgsqlCommand("""
-            INSERT INTO app_users (company_id, client_id, profile_id, full_name, email, status)
-            VALUES (@companyId, @clientId, @profileId, @name, @email, 'active')
+            INSERT INTO app_users
+                (company_id, client_id, full_name, email, personal_tax_number, status)
+            VALUES (@companyId, @clientId, @name, @email, @personalTaxNumber, 'active')
             RETURNING user_id, created_at;
             """, connection, transaction))
         {
             command.Parameters.AddWithValue("companyId", companyId);
             command.Parameters.AddWithValue("clientId", request.ClientId);
-            command.Parameters.AddWithValue("profileId", profileId);
             command.Parameters.AddWithValue("name", request.FullName.Trim());
             command.Parameters.AddWithValue("email", request.Email.Trim());
+            AddNullable(command, "personalTaxNumber", NpgsqlTypes.NpgsqlDbType.Varchar, request.PersonalTaxNumber);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             await reader.ReadAsync(cancellationToken);
             userId = reader.GetInt32(0);
             createdAt = ReadDateTimeOffset(reader, 1);
         }
         await InsertPasswordAsync(connection, transaction, userId, request.Password, cancellationToken);
+        await ReplaceClientUserPermissionsAsync(
+            connection, transaction, userId, request.Permissions, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new ClientUserResponse(
-            userId, request.FullName.Trim(), request.Email.Trim(), "active",
-            request.ClientId, clientName, createdAt);
+            userId, request.FullName.Trim(), request.Email.Trim(), request.PersonalTaxNumber, "active",
+            request.ClientId, clientName, createdAt, request.Permissions.Distinct().ToArray());
+    }
+
+    public async Task<ClientUserResponse?> UpdateClientUserAsync(
+        int companyId, int userId, UpdateClientUserRequest request, CancellationToken cancellationToken)
+    {
+        ValidateClientUserPermissionCodes(request.Permissions);
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await EnsureEmailIsAvailableAsync(connection, transaction, request.Email, userId, cancellationToken);
+        await using (var command = new NpgsqlCommand("""
+            UPDATE app_users AS u
+            SET client_id = @clientId, full_name = @fullName, email = @email,
+                personal_tax_number = @personalTaxNumber,
+                status = @status, updated_at = CURRENT_TIMESTAMP
+            WHERE u.user_id = @userId AND u.company_id = @companyId AND u.client_id IS NOT NULL
+              AND EXISTS (
+                  SELECT 1 FROM clients AS c
+                  WHERE c.client_id = @clientId AND c.company_id = @companyId
+              );
+            """, connection, transaction))
+        {
+            command.Parameters.AddWithValue("userId", userId);
+            command.Parameters.AddWithValue("companyId", companyId);
+            command.Parameters.AddWithValue("clientId", request.ClientId);
+            command.Parameters.AddWithValue("fullName", request.FullName.Trim());
+            command.Parameters.AddWithValue("email", request.Email.Trim());
+            AddNullable(command, "personalTaxNumber", NpgsqlTypes.NpgsqlDbType.Varchar, request.PersonalTaxNumber);
+            command.Parameters.AddWithValue("status", request.Status);
+            if (await command.ExecuteNonQueryAsync(cancellationToken) == 0)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return null;
+            }
+        }
+        await ReplaceClientUserPermissionsAsync(
+            connection, transaction, userId, request.Permissions, cancellationToken);
+        if (!string.IsNullOrEmpty(request.Password))
+        {
+            await using var command = new NpgsqlCommand("""
+                INSERT INTO user_credentials (user_id, password_hash, changed_at)
+                VALUES (@userId, @passwordHash, CURRENT_TIMESTAMP)
+                ON CONFLICT (user_id) DO UPDATE SET
+                    password_hash = EXCLUDED.password_hash,
+                    changed_at = CURRENT_TIMESTAMP;
+                """, connection, transaction);
+            command.Parameters.AddWithValue("userId", userId);
+            command.Parameters.AddWithValue("passwordHash", HashPassword(request.Password));
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+        if (request.Status != "active" || !string.IsNullOrEmpty(request.Password))
+        {
+            await using var revokeCommand = new NpgsqlCommand(
+                "DELETE FROM auth_sessions WHERE user_id = @userId;", connection, transaction);
+            revokeCommand.Parameters.AddWithValue("userId", userId);
+            await revokeCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
+        return (await GetClientUsersAsync(companyId, cancellationToken))
+            .FirstOrDefault(candidate => candidate.Id == userId);
     }
 
     public async Task<bool> DeleteClientUserAsync(
@@ -717,6 +1030,26 @@ public sealed class AccountService(string connectionString) : IAccountService
             throw new ArgumentException("The selected profile is not available for this company.");
     }
 
+    private static async Task EnsureEmailIsAvailableAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string email,
+        int excludedUserId,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (
+                SELECT 1 FROM app_users
+                WHERE lower(email) = lower(@email)
+                  AND user_id <> @excludedUserId
+            );
+            """, connection, transaction);
+        command.Parameters.AddWithValue("email", email.Trim());
+        command.Parameters.AddWithValue("excludedUserId", excludedUserId);
+        if ((bool)(await command.ExecuteScalarAsync(cancellationToken))!)
+            throw new DuplicateUserEmailException();
+    }
+
     private static async Task EnsureCompanyManagerExistsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -750,6 +1083,39 @@ public sealed class AccountService(string connectionString) : IAccountService
             .ToHashSet(StringComparer.Ordinal);
         if (codes.Any(code => !availableCodes.Contains(code)))
             throw new ArgumentException("One or more permission codes are not recognized.");
+    }
+
+    private static void ValidateClientUserPermissionCodes(IReadOnlyCollection<string> codes)
+    {
+        if (codes.Count == 0 || codes.Any(code => !ClientUserPermissionCodes.Contains(code)))
+            throw new ArgumentException("Select at least one valid client application permission.");
+    }
+
+    private async Task ReplaceClientUserPermissionsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        int userId,
+        IReadOnlyCollection<string> permissionCodes,
+        CancellationToken cancellationToken)
+    {
+        await using (var deleteCommand = new NpgsqlCommand(
+            "DELETE FROM client_user_permissions WHERE user_id = @userId;",
+            connection, transaction))
+        {
+            deleteCommand.Parameters.AddWithValue("userId", userId);
+            await deleteCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        foreach (var code in permissionCodes.Distinct(StringComparer.Ordinal))
+        {
+            await using var insertCommand = new NpgsqlCommand("""
+                INSERT INTO client_user_permissions (user_id, permission_id)
+                SELECT @userId, permission_id FROM permissions WHERE code = @code;
+                """, connection, transaction);
+            insertCommand.Parameters.AddWithValue("userId", userId);
+            insertCommand.Parameters.AddWithValue("code", code);
+            await insertCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
     }
 
     private async Task InsertPasswordAsync(
@@ -814,8 +1180,13 @@ public sealed class AccountService(string connectionString) : IAccountService
                        FILTER (WHERE permission.code IS NOT NULL), ARRAY[]::varchar[])
             FROM app_users AS u
             LEFT JOIN access_profiles AS p ON p.profile_id = u.profile_id
-            LEFT JOIN profile_permissions AS profile_permission ON profile_permission.profile_id = p.profile_id
-            LEFT JOIN permissions AS permission ON permission.permission_id = profile_permission.permission_id
+            LEFT JOIN profile_permissions AS profile_permission
+                ON profile_permission.profile_id = p.profile_id AND u.client_id IS NULL
+            LEFT JOIN client_user_permissions AS client_permission
+                ON client_permission.user_id = u.user_id AND u.client_id IS NOT NULL
+            LEFT JOIN permissions AS permission
+                ON permission.permission_id = COALESCE(
+                    client_permission.permission_id, profile_permission.permission_id)
             WHERE u.user_id = @userId
             GROUP BY u.user_id, u.company_id, u.client_id, u.full_name, u.email, p.profile_id, p.name;
             """, connection, transaction);
@@ -887,11 +1258,40 @@ public sealed class AccountService(string connectionString) : IAccountService
 
     private static string? NullableString(NpgsqlDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+    private static void AddNullable(
+        NpgsqlCommand command, string name, NpgsqlTypes.NpgsqlDbType type, string? value)
+    {
+        var parameter = command.Parameters.Add(name, type);
+        parameter.Value = value is null ? DBNull.Value : value;
+    }
 }
 
 public sealed class AccountConflictException(string message) : Exception(message)
 {
 }
+
+public sealed class DuplicateCompanyException : Exception
+{
+    public DuplicateCompanyException() : base("A company with this name or tax number already exists.")
+    {
+    }
+}
+
+public sealed class DuplicateUserEmailException : Exception
+{
+    public DuplicateUserEmailException() : base("A user with this email already exists.")
+    {
+    }
+}
+
+public sealed record CompanyRegistrationRequest(
+    string Name, string? TaxNumber, string? Email, string? Phone,
+    string AdminFullName, string AdminEmail, string AdminPassword);
+
+public sealed record RegisteredCompanyResponse(
+    int Id, int? ParentCompanyId, string Name, string? TaxNumber,
+    string? Email, string? Phone, DateTime CreatedAt);
 
 /// <summary>Initial company and administrator credentials for the one-time setup.</summary>
 public sealed record BootstrapRequest(string CompanyName, string FullName, string Email, string Password);
@@ -936,12 +1336,44 @@ public sealed record ClientOptionResponse(int Id, string Name);
 
 /// <summary>Client portal user returned by the user administration API.</summary>
 public sealed record ClientUserResponse(
-    int Id, string FullName, string Email, string Status, int ClientId, string ClientName,
-    DateTimeOffset CreatedAt);
+    int Id, string FullName, string Email, string? PersonalTaxNumber, string Status,
+    int ClientId, string ClientName,
+    DateTimeOffset CreatedAt, string[] Permissions);
 
 /// <summary>Request to create a client portal user account.</summary>
 public sealed record CreateClientUserRequest(
-    int ClientId, string FullName, string Email, string Password);
+    int ClientId, string FullName, string Email, string Password,
+    string? PersonalTaxNumber, string[] Permissions);
+
+/// <summary>Request to update a client application user account.</summary>
+public sealed record UpdateClientUserRequest(
+    int ClientId, string FullName, string Email, string? PersonalTaxNumber, string? Password,
+    string Status, string[] Permissions);
+
+/// <summary>Permission available to an individual client application account.</summary>
+public sealed record ClientUserPermissionResponse(string Code, string Description);
+
+/// <summary>Client and billing information linked to a client application account.</summary>
+public sealed record ClientUserDetailResponse(
+    ClientUserResponse User,
+    ClientUserClientResponse Client,
+    IReadOnlyList<ClientPortalInvoiceResponse> Invoices,
+    IReadOnlyList<ClientSubscriptionResponse> Subscriptions,
+    IReadOnlyList<ClientPaymentResponse> Payments);
+
+public sealed record UpdateClientProfileRequest(
+    string? Email, string? Phone, string? TaxNumber, string? City, string? Address);
+
+public sealed record ClientUserClientResponse(
+    string Name, string? Email, string? Phone, string? TaxNumber, string? City, string? Address);
+
+public sealed record ClientSubscriptionResponse(
+    int Id, string Name, decimal Amount, string Currency, string BillingInterval, string Status,
+    DateOnly StartedAt, DateOnly? NextBillingAt, DateOnly? EndedAt);
+
+public sealed record ClientPaymentResponse(
+    int Id, string? InvoiceNumber, string? SubscriptionName, decimal Amount, string Currency,
+    string? Method, string? Reference, string Status, DateTimeOffset? PaidAt, DateTimeOffset CreatedAt);
 
 /// <summary>Client identity and invoices visible to the signed-in client.</summary>
 public sealed record ClientPortalResponse(
