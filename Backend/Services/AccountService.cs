@@ -404,7 +404,7 @@ public sealed class AccountService(string connectionString) : IAccountService
                 "dashboard.view", "invoices.view", "invoices.manage", "clients.view", "clients.manage",
                 "companies.view", "products.view", "products.manage", "payments.view", "payments.manage",
                 "subscriptions.view", "subscriptions.manage", "logistics.view", "agt.view", "reports.view",
-                "history.view", "workflows.view", "workflows.manage", "users.view", "users.manage",
+                "workflows.view", "workflows.manage", "users.view", "users.manage",
                 "profiles.manage", "client_users.view", "client_users.manage"
             ], cancellationToken);
         await InsertProfileAsync(

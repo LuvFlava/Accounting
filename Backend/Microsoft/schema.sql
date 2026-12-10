@@ -303,11 +303,18 @@ UPDATE dbo.app_users
 SET profile_id = NULL
 WHERE client_id IS NOT NULL AND profile_id IS NOT NULL;
 
+DELETE existing
+FROM dbo.profile_permissions AS existing
+INNER JOIN dbo.access_profiles AS profile ON profile.profile_id = existing.profile_id
+INNER JOIN dbo.permissions AS permission ON permission.permission_id = existing.permission_id
+WHERE profile.name = N'Gestora'
+  AND permission.code = N'history.view';
+
 INSERT INTO dbo.profile_permissions (profile_id, permission_id)
 SELECT profile.profile_id, permission.permission_id
 FROM dbo.access_profiles AS profile
 CROSS JOIN dbo.permissions AS permission
-WHERE profile.name IN (N'Master', N'Administrator', N'Gestora')
+WHERE profile.name IN (N'Master', N'Administrator')
   AND permission.code = N'history.view'
   AND NOT EXISTS (
       SELECT 1

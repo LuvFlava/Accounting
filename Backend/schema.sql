@@ -234,11 +234,18 @@ UPDATE app_users
 SET profile_id = NULL
 WHERE client_id IS NOT NULL AND profile_id IS NOT NULL;
 
+DELETE FROM profile_permissions AS existing
+USING access_profiles AS profile, permissions AS permission
+WHERE existing.profile_id = profile.profile_id
+  AND existing.permission_id = permission.permission_id
+  AND profile.name = 'Gestora'
+  AND permission.code = 'history.view';
+
 INSERT INTO profile_permissions (profile_id, permission_id)
 SELECT profile.profile_id, permission.permission_id
 FROM access_profiles AS profile
 CROSS JOIN permissions AS permission
-WHERE profile.name IN ('Master', 'Administrator', 'Gestora')
+WHERE profile.name IN ('Master', 'Administrator')
   AND permission.code = 'history.view'
 ON CONFLICT DO NOTHING;
 
