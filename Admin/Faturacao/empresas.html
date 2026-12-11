@@ -60,7 +60,7 @@
             <div class="table-scroll">
               <table class="users-table companies-table">
                 <thead>
-                  <tr><th>EMPRESA</th><th>NIF</th><th>E-MAIL</th><th>TELEFONE</th><th>EMPRESA-MÃE</th></tr>
+                  <tr><th>EMPRESA</th><th>NIF</th><th>E-MAIL</th><th>TELEFONE</th><th>EMPRESA-MÃE</th><th><span class="visually-hidden">Acções</span></th></tr>
                 </thead>
                 <tbody id="companyRows"></tbody>
               </table>
@@ -100,7 +100,7 @@
             <input id="companyPhone" name="phone" type="tel" maxlength="30" autocomplete="tel" />
           </label>
         </div>
-        <fieldset class="company-admin-fields">
+        <fieldset class="company-admin-fields" id="companyAdminFields">
           <legend>Administrador principal</legend>
           <div class="company-form-grid">
             <label class="invoice-field">
@@ -118,6 +118,7 @@
           </div>
           <p class="company-admin-note">Este administrador terá controlo total da nova empresa e poderá criar outros utilizadores.</p>
         </fieldset>
+        <p class="client-users-feedback" id="companyFormFeedback" role="alert"></p>
         <div class="dialog-actions">
           <button class="button button-secondary" id="cancelCompanyDialog" type="button">Cancelar</button>
           <button class="button button-primary" id="saveCompany" type="submit">Criar empresa</button>

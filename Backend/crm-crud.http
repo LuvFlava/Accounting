@@ -1,0 +1,64 @@
+@baseUrl = http://localhost:3001/api/v1
+@sessionToken = REPLACE_WITH_YOUR_FINORA_SESSION_TOKEN
+@probeId = 2147483647
+
+### Update a company (use an existing subsidiary ID)
+PUT {{baseUrl}}/companies/{{probeId}}
+Content-Type: application/json
+Cookie: finora_session={{sessionToken}}
+X-Finora-Request: 1
+
+{
+  "name": "Example subsidiary",
+  "taxNumber": "EXAMPLE-COMPANY-NIF",
+  "email": "company@example.invalid",
+  "phone": "+244 900 000 000"
+}
+
+### Delete an empty subsidiary (only succeeds when it has no users or business records)
+DELETE {{baseUrl}}/companies/{{probeId}}
+Cookie: finora_session={{sessionToken}}
+X-Finora-Request: 1
+
+### Update a client (use an existing client ID)
+PUT {{baseUrl}}/clients/{{probeId}}
+Content-Type: application/json
+Cookie: finora_session={{sessionToken}}
+X-Finora-Request: 1
+
+{
+  "name": "Example client",
+  "email": "client@example.invalid",
+  "phone": "+244 900 000 000",
+  "taxNumber": "EXAMPLE-CLIENT-NIF",
+  "type": "Empresa",
+  "status": "Activo",
+  "city": "Luanda",
+  "address": "Example street"
+}
+
+### Delete a client only when no accounts or business records depend on it
+DELETE {{baseUrl}}/clients/{{probeId}}
+Cookie: finora_session={{sessionToken}}
+X-Finora-Request: 1
+
+### Update a client user (use an existing client-user ID and linked client ID)
+PUT {{baseUrl}}/client-users/{{probeId}}
+Content-Type: application/json
+Cookie: finora_session={{sessionToken}}
+X-Finora-Request: 1
+
+{
+  "clientId": 2147483647,
+  "fullName": "Example client user",
+  "email": "client-user@example.invalid",
+  "personalTaxNumber": null,
+  "password": null,
+  "status": "active",
+  "permissions": ["dashboard.view"]
+}
+
+### Delete a client-user account (use an existing client-user ID)
+DELETE {{baseUrl}}/client-users/{{probeId}}
+Cookie: finora_session={{sessionToken}}
+X-Finora-Request: 1

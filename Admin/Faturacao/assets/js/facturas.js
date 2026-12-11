@@ -15,6 +15,7 @@ const invoiceDiscount = document.getElementById("invoiceDiscount");
 let activeStatus = "all";
 let activeDateRange = null;
 let toastTimer;
+const totalInvoiceCount = 151;
 
 function showToast(message) {
     pageToast.textContent = message;
@@ -45,7 +46,7 @@ function filterInvoices() {
         if (isVisible) visibleCount += 1;
     });
 
-    tableCount.textContent = `Mostrando ${visibleCount} de 148 facturas`;
+    tableCount.textContent = `Mostrando ${visibleCount} de ${totalInvoiceCount} facturas`;
 }
 
 document.addEventListener("finora:daterangechange", function (event) {

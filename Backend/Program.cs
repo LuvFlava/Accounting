@@ -394,6 +394,152 @@ api.MapPost("/companies", async Task<IResult> (
     }
 });
 
+api.MapPut("/companies/{id:int}", async Task<IResult> (
+    int id,
+    CompanyUpdateInput input,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
+{
+    if (id < 1 || !RequiredText(input.Name, 200, out var name))
+        return Invalid("name", "A valid company ID and name are required.");
+    if (!OptionalText(input.TaxNumber, 50, out var taxNumber)
+        || !OptionalText(input.Phone, 30, out var phone)
+        || !ValidEmail(input.Email))
+        return Invalid("contact", "Tax number, phone, or email is invalid.");
+
+    await using var connection = await OpenConnectionAsync(connectionString);
+    var companyId = AccountEndpoints.GetAuthenticatedUser(httpContext).CompanyId;
+    await using (var scopeCommand = new NpgsqlCommand("""
+        WITH RECURSIVE company_hierarchy AS (
+            SELECT company_id FROM companies WHERE company_id = @companyId
+            UNION ALL
+            SELECT child.company_id
+            FROM companies AS child
+            INNER JOIN company_hierarchy AS parent ON child.parent_company_id = parent.company_id
+        )
+        SELECT EXISTS (SELECT 1 FROM company_hierarchy WHERE company_id = @id);
+        """, connection))
+    {
+        scopeCommand.Parameters.AddWithValue("companyId", companyId);
+        scopeCommand.Parameters.AddWithValue("id", id);
+        if (!(bool)(await scopeCommand.ExecuteScalarAsync(cancellationToken))!)
+            return Results.NotFound();
+    }
+
+    await using (var duplicateCommand = new NpgsqlCommand("""
+        SELECT EXISTS (
+            SELECT 1 FROM companies
+            WHERE company_id <> @id
+              AND (lower(btrim(name)) = lower(btrim(@name))
+                   OR (@taxNumber IS NOT NULL AND tax_number IS NOT NULL
+                       AND lower(btrim(tax_number)) = lower(btrim(@taxNumber))))
+        );
+        """, connection))
+    {
+        duplicateCommand.Parameters.AddWithValue("id", id);
+        duplicateCommand.Parameters.AddWithValue("name", name);
+        duplicateCommand.Parameters.AddWithValue("taxNumber", (object?)taxNumber ?? DBNull.Value);
+        if ((bool)(await duplicateCommand.ExecuteScalarAsync(cancellationToken))!)
+            return Results.Conflict(new
+            {
+                error = new
+                {
+                    code = "duplicate_company",
+                    message = "A company with this name or tax number already exists."
+                }
+            });
+    }
+
+    await using var command = new NpgsqlCommand("""
+        UPDATE companies
+        SET name = @name, tax_number = @taxNumber, email = @email, phone = @phone
+        WHERE company_id = @id;
+        """, connection);
+    command.Parameters.AddWithValue("id", id);
+    command.Parameters.AddWithValue("name", name);
+    command.Parameters.AddWithValue("taxNumber", (object?)taxNumber ?? DBNull.Value);
+    command.Parameters.AddWithValue("email", (object?)input.Email?.Trim() ?? DBNull.Value);
+    command.Parameters.AddWithValue("phone", (object?)phone ?? DBNull.Value);
+    try
+    {
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1
+            ? Results.NoContent()
+            : Results.NotFound();
+    }
+    catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+    {
+        return Results.Conflict(new
+        {
+            error = new
+            {
+                code = "duplicate_company",
+                message = "A company with this name or tax number already exists."
+            }
+        });
+    }
+}).WithSummary("Update a company in the authenticated company hierarchy.");
+
+api.MapDelete("/companies/{id:int}", async Task<IResult> (
+    int id,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
+{
+    if (id < 1) return Invalid("id", "The company ID must be positive.");
+    await using var connection = await OpenConnectionAsync(connectionString);
+    var companyId = AccountEndpoints.GetAuthenticatedUser(httpContext).CompanyId;
+
+    await using (var scopeCommand = new NpgsqlCommand("""
+        WITH RECURSIVE company_hierarchy AS (
+            SELECT company_id FROM companies WHERE company_id = @companyId
+            UNION ALL
+            SELECT child.company_id
+            FROM companies AS child
+            INNER JOIN company_hierarchy AS parent ON child.parent_company_id = parent.company_id
+        )
+        SELECT EXISTS (SELECT 1 FROM company_hierarchy WHERE company_id = @id);
+        """, connection))
+    {
+        scopeCommand.Parameters.AddWithValue("companyId", companyId);
+        scopeCommand.Parameters.AddWithValue("id", id);
+        if (!(bool)(await scopeCommand.ExecuteScalarAsync(cancellationToken))!)
+            return Results.NotFound();
+    }
+    if (id == companyId)
+        return Results.Conflict(new
+        {
+            error = new
+            {
+                code = "company_protected",
+                message = "The active company cannot be deleted."
+            }
+        });
+
+    await using var command = new NpgsqlCommand("""
+        DELETE FROM companies AS company
+        WHERE company.company_id = @id
+          AND NOT EXISTS (SELECT 1 FROM companies child WHERE child.parent_company_id = company.company_id)
+          AND NOT EXISTS (SELECT 1 FROM app_users WHERE company_id = company.company_id)
+          AND NOT EXISTS (SELECT 1 FROM clients WHERE company_id = company.company_id)
+          AND NOT EXISTS (SELECT 1 FROM products WHERE company_id = company.company_id)
+          AND NOT EXISTS (SELECT 1 FROM invoices WHERE company_id = company.company_id)
+          AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE company_id = company.company_id)
+          AND NOT EXISTS (SELECT 1 FROM logistics_shipments WHERE company_id = company.company_id)
+          AND NOT EXISTS (SELECT 1 FROM agt_submissions WHERE company_id = company.company_id)
+          AND NOT EXISTS (SELECT 1 FROM workflows WHERE company_id = company.company_id);
+        """, connection);
+    command.Parameters.AddWithValue("id", id);
+    if (await command.ExecuteNonQueryAsync(cancellationToken) == 1)
+        return Results.NoContent();
+    return Results.Conflict(new
+    {
+        error = new
+        {
+            code = "company_has_records",
+            message = "Delete or move this subsidiary's users, records, and child companies before deleting it."
+        }
+    });
+}).WithSummary("Delete an empty subsidiary company without removing associated business data.");
+
 api.MapGet("/clients", async (HttpContext httpContext) =>
 {
     await using var connection = await OpenConnectionAsync(connectionString);
@@ -486,6 +632,118 @@ api.MapPost("/clients", async Task<IResult> (
         reader.GetDateTime(9));
     return Results.Json(new { data = client }, statusCode: StatusCodes.Status201Created);
 });
+
+api.MapPut("/clients/{id:int}", async Task<IResult> (
+    int id,
+    ClientInput input,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
+{
+    if (id < 1 || !RequiredText(input.Name, 200, out var name))
+        return Invalid("name", "A valid client ID and name are required.");
+    if (!OptionalText(input.Phone, 30, out var phone)
+        || !RequiredText(input.TaxNumber, 50, out var taxNumber)
+        || !OptionalText(input.City, 100, out var city)
+        || !OptionalText(input.Address, 300, out var address)
+        || !ValidEmail(input.Email))
+        return Invalid("contact", "Tax number, phone, city, address, or email is invalid.");
+    var clientType = input.Type?.Trim();
+    var clientStatus = input.Status?.Trim();
+    if (clientType is not ("Particular" or "Empresa" or "Estado"))
+        return Invalid("type", "The client type is invalid.");
+    if (clientStatus is not ("Activo" or "Inactivo"))
+        return Invalid("status", "The client status is invalid.");
+
+    await using var connection = await OpenConnectionAsync(connectionString);
+    var companyId = AccountEndpoints.GetAuthenticatedUser(httpContext).CompanyId;
+    await using (var duplicateCommand = new NpgsqlCommand("""
+        SELECT EXISTS (
+            SELECT 1 FROM clients
+            WHERE company_id = @companyId AND client_id <> @id
+              AND lower(btrim(tax_number)) = lower(btrim(@taxNumber))
+        );
+        """, connection))
+    {
+        duplicateCommand.Parameters.AddWithValue("companyId", companyId);
+        duplicateCommand.Parameters.AddWithValue("id", id);
+        duplicateCommand.Parameters.AddWithValue("taxNumber", taxNumber);
+        if ((bool)(await duplicateCommand.ExecuteScalarAsync(cancellationToken))!)
+            return Results.Conflict(new
+            {
+                error = new
+                {
+                    code = "duplicate_client",
+                    message = "A client with this tax number already exists in the company."
+                }
+            });
+    }
+
+    await using var command = new NpgsqlCommand("""
+        UPDATE clients
+        SET name = @name, email = @email, phone = @phone, tax_number = @taxNumber,
+            client_type = @clientType, status = @status, city = @city, address = @address
+        WHERE client_id = @id AND company_id = @companyId
+        RETURNING client_id, name, email, phone, tax_number, client_type, status, city, address, created_at;
+        """, connection);
+    command.Parameters.AddWithValue("id", id);
+    command.Parameters.AddWithValue("companyId", companyId);
+    command.Parameters.AddWithValue("name", name);
+    AddNullable(command, "email", NpgsqlDbType.Varchar, input.Email?.Trim());
+    AddNullable(command, "phone", NpgsqlDbType.Varchar, phone);
+    AddNullable(command, "taxNumber", NpgsqlDbType.Varchar, taxNumber);
+    command.Parameters.AddWithValue("clientType", clientType);
+    command.Parameters.AddWithValue("status", clientStatus);
+    AddNullable(command, "city", NpgsqlDbType.Varchar, city);
+    AddNullable(command, "address", NpgsqlDbType.Varchar, address);
+    await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+    if (!await reader.ReadAsync(cancellationToken))
+        return Results.NotFound();
+    var client = new ClientResponse(
+        reader.GetInt32(0), reader.GetString(1), NullableString(reader, 2),
+        NullableString(reader, 3), NullableString(reader, 4), reader.GetString(5),
+        reader.GetString(6), NullableString(reader, 7), NullableString(reader, 8),
+        reader.GetDateTime(9));
+    return Results.Ok(new { data = client });
+}).WithSummary("Update a client belonging to the authenticated company.");
+
+api.MapDelete("/clients/{id:int}", async Task<IResult> (
+    int id,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
+{
+    if (id < 1) return Invalid("id", "The client ID must be positive.");
+    await using var connection = await OpenConnectionAsync(connectionString);
+    var companyId = AccountEndpoints.GetAuthenticatedUser(httpContext).CompanyId;
+    await using var command = new NpgsqlCommand("""
+        DELETE FROM clients AS client
+        WHERE client.client_id = @id AND client.company_id = @companyId
+          AND NOT EXISTS (SELECT 1 FROM app_users WHERE client_id = client.client_id)
+          AND NOT EXISTS (SELECT 1 FROM invoices WHERE client_id = client.client_id)
+          AND NOT EXISTS (SELECT 1 FROM payments WHERE client_id = client.client_id)
+          AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE client_id = client.client_id)
+          AND NOT EXISTS (SELECT 1 FROM logistics_shipments WHERE client_id = client.client_id);
+        """, connection);
+    command.Parameters.AddWithValue("id", id);
+    command.Parameters.AddWithValue("companyId", companyId);
+    if (await command.ExecuteNonQueryAsync(cancellationToken) == 1)
+        return Results.NoContent();
+
+    await using var existsCommand = new NpgsqlCommand("""
+        SELECT EXISTS (SELECT 1 FROM clients WHERE client_id = @id AND company_id = @companyId);
+        """, connection);
+    existsCommand.Parameters.AddWithValue("id", id);
+    existsCommand.Parameters.AddWithValue("companyId", companyId);
+    if (!(bool)(await existsCommand.ExecuteScalarAsync(cancellationToken))!)
+        return Results.NotFound();
+    return Results.Conflict(new
+    {
+        error = new
+        {
+            code = "client_has_records",
+            message = "This client has users, invoices, subscriptions, payments, or shipments and cannot be deleted."
+        }
+    });
+}).WithSummary("Delete a client only when no accounts or business records depend on it.");
 
 api.MapGet("/products", async (HttpContext httpContext) =>
 {
@@ -951,6 +1209,9 @@ static InvoiceResponse ReadInvoice(NpgsqlDataReader reader) =>
 record CompanyInput(
     string? Name, string? TaxNumber, string? Email, string? Phone,
     string? AdminFullName, string? AdminEmail, string? AdminPassword);
+/// <summary>Fields that can be changed when updating a company.</summary>
+internal sealed record CompanyUpdateInput(
+    string? Name, string? TaxNumber, string? Email, string? Phone);
 record CompanyResponse(
     int Id, int? ParentCompanyId, string Name, string? TaxNumber, string? Email,
     string? Phone, DateTime CreatedAt, int HierarchyDepth);

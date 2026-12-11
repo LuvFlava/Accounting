@@ -73,24 +73,42 @@
       </div>
     </div>
 
-    <dialog class="client-user-dialog" id="clientUserDialog" aria-labelledby="clientUserDialogTitle">
+    <dialog class="invoice-dialog client-user-dialog client-user-form-dialog" id="clientUserDialog" aria-labelledby="clientUserDialogTitle">
       <form id="clientUserForm">
         <div class="dialog-heading">
-          <div><h2 id="clientUserDialogTitle">Criar utilizador do cliente</h2><p>As permissões são individuais e não alteram os perfis dos utilizadores da empresa.</p></div>
+          <div>
+            <span class="invoice-company-label">ADMINISTRAÇÃO · ST. ANDREWS</span>
+            <h2 id="clientUserDialogTitle">Criar utilizador do cliente</h2>
+            <p>Crie ou actualize uma conta individual, com permissões próprias para este cliente.</p>
+          </div>
           <button class="dialog-close" id="closeClientUserDialog" type="button" aria-label="Fechar janela">×</button>
         </div>
-        <label for="clientUserClient">Cliente</label>
-        <select id="clientUserClient" name="clientId" required></select>
-        <label for="clientUserName">Nome completo</label>
-        <input id="clientUserName" name="fullName" autocomplete="name" maxlength="200" required />
-        <label for="clientUserTaxNumber">NIF do utilizador</label>
-        <input id="clientUserTaxNumber" name="personalTaxNumber" inputmode="numeric" autocomplete="off" maxlength="50" />
-        <label for="clientUserEmail">E-mail de início de sessão</label>
-        <input id="clientUserEmail" name="email" type="email" autocomplete="email" maxlength="254" required />
-        <label for="clientUserPassword">Palavra-passe <span id="clientUserPasswordHint">(mínimo 8 caracteres)</span></label>
-        <input id="clientUserPassword" name="password" type="password" autocomplete="new-password" minlength="8" />
-        <label for="clientUserStatus">Estado da conta</label>
-        <select id="clientUserStatus" name="status"><option value="active">Activo</option><option value="inactive">Inactivo</option></select>
+        <div class="client-user-form-grid">
+          <label class="invoice-field" for="clientUserClient">
+            <span class="invoice-field-label">Cliente *</span>
+            <select id="clientUserClient" name="clientId" required></select>
+          </label>
+          <label class="invoice-field" for="clientUserName">
+            <span class="invoice-field-label">Nome completo *</span>
+            <input id="clientUserName" name="fullName" autocomplete="name" maxlength="200" required />
+          </label>
+          <label class="invoice-field" for="clientUserTaxNumber">
+            <span class="invoice-field-label">NIF do utilizador</span>
+            <input id="clientUserTaxNumber" name="personalTaxNumber" inputmode="numeric" autocomplete="off" maxlength="50" />
+          </label>
+          <label class="invoice-field" for="clientUserEmail">
+            <span class="invoice-field-label">E-mail de início de sessão *</span>
+            <input id="clientUserEmail" name="email" type="email" autocomplete="email" maxlength="254" required />
+          </label>
+          <label class="invoice-field" for="clientUserPassword">
+            <span class="invoice-field-label">Palavra-passe <span id="clientUserPasswordHint">(mínimo 8 caracteres)</span></span>
+            <input id="clientUserPassword" name="password" type="password" autocomplete="new-password" minlength="8" />
+          </label>
+          <label class="invoice-field" for="clientUserStatus">
+            <span class="invoice-field-label">Estado da conta</span>
+            <select id="clientUserStatus" name="status"><option value="active">Activo</option><option value="inactive">Inactivo</option></select>
+          </label>
+        </div>
         <fieldset class="client-user-permissions">
           <legend>Permissões de utilização da aplicação</legend>
           <div id="clientUserPermissions"></div>
@@ -102,10 +120,14 @@
         </div>
       </form>
     </dialog>
-    <dialog class="client-user-dialog client-user-details-dialog" id="clientUserDetailsDialog" aria-labelledby="clientUserDetailsTitle">
+    <dialog class="invoice-dialog client-user-dialog client-user-details-dialog" id="clientUserDetailsDialog" aria-labelledby="clientUserDetailsTitle">
       <div>
         <div class="dialog-heading">
-          <div><h2 id="clientUserDetailsTitle">Detalhes do utilizador</h2><p id="clientUserDetailsSummary"></p></div>
+          <div>
+            <span class="invoice-company-label">ADMINISTRAÇÃO · ST. ANDREWS</span>
+            <h2 id="clientUserDetailsTitle">Detalhes do utilizador</h2>
+            <p id="clientUserDetailsSummary"></p>
+          </div>
           <button class="dialog-close" id="closeClientUserDetails" type="button" aria-label="Fechar janela">×</button>
         </div>
         <section>

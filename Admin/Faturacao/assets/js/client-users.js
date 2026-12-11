@@ -229,17 +229,21 @@ function openCreateDialog() {
     if (!canManageClientUsers() && !isDemoReadOnly()) return;
     editingUserId = null;
     clientUserForm.reset();
-    clientUserFormFeedback.textContent = "";
+    setFeedback(clientUserFormFeedback, "");
     document.getElementById("clientUserDialogTitle").textContent = "Criar utilizador do cliente";
     document.getElementById("saveClientUser").textContent = "Criar conta";
     document.getElementById("clientUserPasswordHint").textContent = "(mínimo 8 caracteres)";
-    document.getElementById("saveClientUser").disabled = isDemoReadOnly();
+    const hasClients = clients.length > 0;
+    clientUserClient.disabled = !hasClients;
+    document.getElementById("saveClientUser").disabled = isDemoReadOnly() || !hasClients;
     clientUserPassword.required = true;
     clientUserPassword.placeholder = "";
     clientUserStatus.value = "active";
     renderPermissionOptions(["dashboard.view", "invoices.view"]);
     if (isDemoReadOnly()) {
         setFeedback(clientUserFormFeedback, "Modo de demonstração: não é possível guardar alterações.");
+    } else if (!hasClients) {
+        setFeedback(clientUserFormFeedback, "Adicione primeiro um cliente para criar uma conta de acesso.", true);
     }
     clientUserDialog.showModal();
     clientUserName.focus();
@@ -249,10 +253,11 @@ function openEditDialog(user) {
     if (!canManageClientUsers()) return;
     editingUserId = user.id;
     clientUserForm.reset();
-    clientUserFormFeedback.textContent = "";
+    setFeedback(clientUserFormFeedback, "");
     document.getElementById("clientUserDialogTitle").textContent = "Editar utilizador do cliente";
     document.getElementById("saveClientUser").textContent = "Guardar alterações";
     document.getElementById("saveClientUser").disabled = false;
+    clientUserClient.disabled = false;
     document.getElementById("clientUserPasswordHint").textContent = "(deixe em branco para manter)";
     clientUserPassword.required = false;
     clientUserPassword.placeholder = "Opcional";
@@ -375,7 +380,9 @@ async function loadClientUsers() {
         return option;
     });
     clientUserClient.replaceChildren(...options);
-    document.getElementById("createClientUserButton").disabled = options.length === 0;
+    clientUserClient.disabled = options.length === 0;
+    document.getElementById("createClientUserButton").disabled = false;
+    document.getElementById("saveClientUser").disabled = options.length === 0;
     renderPermissionOptions();
     if (!options.length) {
         setFeedback(clientUsersFeedback, "Adicione primeiro um cliente para criar uma conta de acesso.");
@@ -404,6 +411,10 @@ clientUserForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (isDemoReadOnly()) {
         setFeedback(clientUserFormFeedback, "Modo de demonstração: não é possível guardar alterações.", true);
+        return;
+    }
+    if (!clients.length) {
+        setFeedback(clientUserFormFeedback, "Adicione primeiro um cliente para criar uma conta de acesso.", true);
         return;
     }
     const permissions = [...clientUserForm.querySelectorAll('input[name="permissions"]:checked')]
@@ -473,4 +484,6 @@ clientUserRows.addEventListener("click", async (event) => {
 });
 
 clientUserSearch.addEventListener("input", renderClientUsers);
-loadClientUsers().catch((error) => setFeedback(clientUsersFeedback, error.message, true));
+window.finoraAuth.ready
+    .then(loadClientUsers)
+    .catch((error) => setFeedback(clientUsersFeedback, error.message, true));

@@ -15,11 +15,16 @@
 
         return {
             number,
+            documentType: row.dataset.documentType === "receipt" ? "receipt" : "invoice",
+            receiptNumber: row.dataset.receiptNumber?.trim() || "",
             clientName: clientDetails?.childNodes[0]?.textContent.trim() || "Cliente",
             email: clientDetails?.querySelector("small")?.textContent.trim() || "",
             amount: amountCell?.textContent.trim() || "",
             status,
-            dueDate: cells[5]?.textContent.trim() || "Não indicada"
+            dueDate: cells[5]?.textContent.trim() || "Não indicada",
+            paymentDate: row.dataset.paymentDate?.trim() || "Não indicada",
+            paymentMethod: row.dataset.paymentMethod?.trim() || "Não indicada",
+            description: row.dataset.description?.trim() || "Serviços profissionais (demonstração)"
         };
     }
 
@@ -33,110 +38,30 @@
             .replace(/\)/g, "\\)");
     }
 
-    function htmlSafeText(value) {
-        return String(value).replace(/[&<>"']/g, (character) => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        })[character]);
-    }
-
-    function createInvoicePreview(invoice) {
-        const amount = htmlSafeText(invoice.amount || "Nao indicado");
-        const companyName = window.finoraAuth?.isDemo ? "Empresa de demonstração" : "St. Andrews";
-        return `
-            <!doctype html>
-            <html lang="pt">
-            <head>
-                <meta charset="utf-8">
-                <style>
-                    * { box-sizing: border-box; }
-                    body { margin: 0; background: #f1f3f7; color: #1b2736; font: 13px Arial, sans-serif; }
-                    .invoice-page { display: flex; flex-direction: column; width: min(595px, 100%); min-height: 842px; margin: 0 auto; padding: 48px; background: #fff; }
-                    .invoice-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin: -48px -48px 34px; padding: 30px 48px 26px; background: #0a2e52; color: #fff; }
-                    .brand { margin: 0; font-size: 24px; letter-spacing: .04em; }
-                    .demo-label { margin: 7px 0 0; color: #c7d8e7; font-size: 9px; font-weight: 700; letter-spacing: .09em; }
-                    .invoice-number { margin: 2px 0 0; font-size: 13px; font-weight: 700; text-align: right; }
-                    .invoice-heading { margin: 0 0 24px; color: #0a2e52; font-size: 20px; }
-                    .details { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-bottom: 32px; }
-                    .label { margin: 0 0 8px; color: #687486; font-size: 9px; font-weight: 700; letter-spacing: .08em; }
-                    .client-name { margin: 0 0 5px; font-size: 15px; font-weight: 700; }
-                    .detail-value { margin: 0 0 6px; color: #505d6e; font-size: 11px; }
-                    .invoice-table { width: 100%; border-collapse: collapse; font-size: 10px; }
-                    .invoice-table th { padding: 11px 8px; background: #f1f4f8; color: #687486; font-size: 8px; text-align: left; }
-                    .invoice-table td { padding: 14px 8px; border-bottom: 1px solid #e3e8ef; }
-                    .invoice-table th:not(:first-child), .invoice-table td:not(:first-child) { text-align: right; }
-                    .summary { width: 230px; margin: 24px 0 0 auto; }
-                    .summary-row { display: flex; justify-content: space-between; gap: 14px; margin: 0 0 12px; color: #687486; font-size: 11px; }
-                    .summary-total { margin-top: 16px; padding-top: 14px; border-top: 1px solid #d5dce5; color: #0a2e52; font-size: 15px; font-weight: 700; }
-                    .invoice-footer { margin-top: auto; padding-top: 20px; border-top: 1px solid #e3e8ef; color: #687486; font-size: 9px; line-height: 1.6; }
-                    @media (max-width: 500px) { .invoice-page { padding: 28px 20px; } .invoice-header { margin: -28px -20px 26px; padding: 24px 20px; } .details { gap: 16px; } .invoice-table { font-size: 9px; } .invoice-table th, .invoice-table td { padding: 10px 4px; } }
-                </style>
-            </head>
-            <body>
-                <main class="invoice-page">
-                    <header class="invoice-header">
-                        <div>
-                            <h1 class="brand">FINORA</h1>
-                            <p class="demo-label">DOCUMENTO DE DEMONSTRAÇÃO</p>
-                        </div>
-                        <p class="invoice-number">${htmlSafeText(invoice.number)}</p>
-                    </header>
-                    <h2 class="invoice-heading">Factura</h2>
-                    <section class="details">
-                        <div>
-                            <p class="label">FACTURAR A</p>
-                            <p class="client-name">${htmlSafeText(invoice.clientName)}</p>
-                            <p class="detail-value">${htmlSafeText(invoice.email || "Não indicado")}</p>
-                        </div>
-                        <div>
-                            <p class="label">DETALHES DA FACTURA</p>
-                            <p class="detail-value"><strong>Empresa:</strong> ${htmlSafeText(companyName)}</p>
-                            <p class="detail-value"><strong>Estado:</strong> ${htmlSafeText(invoice.status)}</p>
-                            <p class="detail-value"><strong>Vencimento:</strong> ${htmlSafeText(invoice.dueDate)}</p>
-                        </div>
-                    </section>
-                    <table class="invoice-table">
-                        <thead><tr><th>Descrição</th><th>Qtd.</th><th>Preço unitário</th><th>Total</th></tr></thead>
-                        <tbody><tr><td>Serviços profissionais (demonstração)</td><td>1</td><td>${amount}</td><td>${amount}</td></tr></tbody>
-                    </table>
-                    <section class="summary">
-                        <p class="summary-row"><span>Subtotal</span><strong>${amount}</strong></p>
-                        <p class="summary-row"><span>Impostos</span><strong>0.00 Kz</strong></p>
-                        <p class="summary-row summary-total"><span>Total</span><strong>${amount}</strong></p>
-                    </section>
-                    <footer class="invoice-footer">
-                        Este documento é uma demonstração e não representa uma factura fiscal.<br>
-                        Gerado pela Finora.
-                    </footer>
-                </main>
-            </body>
-            </html>
-        `;
-    }
-
     function createInvoicePdf(invoice) {
         const amount = invoice.amount || "Nao indicado";
         const companyName = window.finoraAuth?.isDemo ? "Empresa de demonstração" : "St. Andrews";
+        const isReceipt = invoice.documentType === "receipt";
+        const documentType = isReceipt ? "RECIBO DE PAGAMENTO" : "FACTURA";
+        const documentNumber = isReceipt ? invoice.receiptNumber || invoice.number : invoice.number;
         const lines = [
             { text: "FINORA", size: 23, x: 48, y: 798, color: "1 1 1" },
-            { text: "FACTURA", size: 13, x: 438, y: 799, color: "1 1 1" },
+            { text: documentType, size: 10, x: 420, y: 799, color: "1 1 1" },
             { text: "DOCUMENTO DE DEMONSTRACAO", size: 8, x: 48, y: 778, color: "0.78 0.86 0.93" },
-            { text: invoice.number, size: 11, x: 438, y: 778, color: "1 1 1" },
+            { text: documentNumber, size: 11, x: 420, y: 778, color: "1 1 1" },
             { text: pdfSafeText(companyName).toLocaleUpperCase(), size: 9, x: 48, y: 735, color: "0.04 0.18 0.32" },
             { text: "FACTURAR A", size: 8, x: 48, y: 691, color: "0.39 0.44 0.51" },
             { text: invoice.clientName, size: 14, x: 48, y: 671, color: "0.10 0.15 0.22" },
             { text: invoice.email || "Nao indicado", size: 9, x: 48, y: 653, color: "0.39 0.44 0.51" },
-            { text: "DETALHES DA FACTURA", size: 8, x: 350, y: 691, color: "0.39 0.44 0.51" },
-            { text: `Estado: ${invoice.status}`, size: 9, x: 350, y: 671, color: "0.10 0.15 0.22" },
-            { text: `Vencimento: ${invoice.dueDate}`, size: 9, x: 350, y: 653, color: "0.10 0.15 0.22" },
+            { text: isReceipt ? "DETALHES DO RECIBO" : "DETALHES DA FACTURA", size: 8, x: 350, y: 691, color: "0.39 0.44 0.51" },
+            { text: isReceipt ? `Factura: ${invoice.number}` : `Estado: ${invoice.status}`, size: 9, x: 350, y: 671, color: "0.10 0.15 0.22" },
+            { text: isReceipt ? `Data de pagamento: ${invoice.paymentDate}` : `Vencimento: ${invoice.dueDate}`, size: 9, x: 350, y: 653, color: "0.10 0.15 0.22" },
+            ...(isReceipt ? [{ text: `Metodo: ${invoice.paymentMethod}`, size: 9, x: 350, y: 635, color: "0.10 0.15 0.22" }] : []),
             { text: "DESCRICAO", size: 8, x: 60, y: 600, color: "0.39 0.44 0.51" },
             { text: "QTD.", size: 8, x: 348, y: 600, color: "0.39 0.44 0.51" },
             { text: "PRECO UNITARIO", size: 8, x: 394, y: 600, color: "0.39 0.44 0.51" },
             { text: "TOTAL", size: 8, x: 505, y: 600, color: "0.39 0.44 0.51" },
-            { text: "Servicos profissionais (demonstracao)", size: 9, x: 60, y: 569, color: "0.10 0.15 0.22" },
+            { text: invoice.description, size: 9, x: 60, y: 569, color: "0.10 0.15 0.22" },
             { text: "1", size: 9, x: 352, y: 569, color: "0.10 0.15 0.22" },
             { text: amount, size: 9, x: 394, y: 569, color: "0.10 0.15 0.22" },
             { text: amount, size: 9, x: 495, y: 569, color: "0.10 0.15 0.22" },
@@ -146,8 +71,9 @@
             { text: "0.00 Kz", size: 9, x: 490, y: 481, color: "0.10 0.15 0.22" },
             { text: "TOTAL", size: 10, x: 390, y: 449, color: "0.04 0.18 0.32" },
             { text: amount, size: 14, x: 475, y: 447, color: "0.04 0.18 0.32" },
-            { text: "Este documento e uma demonstracao e nao representa uma factura fiscal.", size: 8, x: 48, y: 80, color: "0.39 0.44 0.51" },
-            { text: "Gerado pela Finora", size: 8, x: 48, y: 62, color: "0.39 0.44 0.51" }
+            { text: isReceipt ? "Recibo de demonstracao; nao representa um comprovativo fiscal." : "Este documento e uma demonstracao e nao representa uma factura fiscal.", size: 8, x: 48, y: 80, color: "0.39 0.44 0.51" },
+            { text: "Documento digital com texto pesquisavel e compativel com OCR.", size: 8, x: 48, y: 68, color: "0.39 0.44 0.51" },
+            { text: "Gerado pela Finora", size: 8, x: 48, y: 48, color: "0.39 0.44 0.51" }
         ];
         const content = [
             "0.04 0.18 0.32 rg",
@@ -194,12 +120,17 @@
         dialog.innerHTML = `
             <form method="dialog">
                 <div class="dialog-heading">
-                    <div>
-                        <span class="invoice-company-label">ADMINISTRAÇÃO · ST. ANDREWS</span>
-                        <h2 id="invoicePdfTitle">Factura</h2>
-                        <p id="invoicePdfDescription">Documento PDF</p>
+                    <div class="dialog-heading-copy">
+                        <span class="dialog-heading-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-2.5-1.6L13 20.5l-3-1.6-4 1.6z" /><path d="M8.5 9h7m-7 3.5h7m-7 3.5h4" /></svg>
+                        </span>
+                        <div>
+                            <span class="invoice-company-label">ADMINISTRAÇÃO · ST. ANDREWS</span>
+                            <h2 id="invoicePdfTitle">Factura</h2>
+                            <p id="invoicePdfDescription">PDF com texto pesquisável e compatível com OCR</p>
+                        </div>
                     </div>
-                    <button class="dialog-close" type="submit" value="close" aria-label="Fechar factura">×</button>
+                    <button class="dialog-close" type="submit" value="close" aria-label="Fechar documento">×</button>
                 </div>
                 <iframe class="invoice-pdf-frame" id="invoicePdfFrame" title="Pré-visualização da factura"></iframe>
                 <div class="dialog-actions">
@@ -232,11 +163,15 @@
         if (!invoice) return;
 
         releasePdf();
-        document.getElementById("invoicePdfTitle").textContent = invoice.number;
-        pdfFrame.title = `Pré-visualização da factura ${invoice.number}`;
-        downloadLink.download = `${invoice.number}.pdf`;
+        const documentNumber = invoice.documentType === "receipt"
+            ? invoice.receiptNumber || invoice.number
+            : invoice.number;
+        const documentLabel = invoice.documentType === "receipt" ? "Recibo" : "Factura";
+        document.getElementById("invoicePdfTitle").textContent = `${documentLabel} ${documentNumber}`;
+        pdfFrame.title = `Documento PDF ${documentNumber}`;
+        downloadLink.download = `${documentNumber}.pdf`;
         currentPdfUrl = URL.createObjectURL(createInvoicePdf(invoice));
-        pdfFrame.srcdoc = createInvoicePreview(invoice);
+        pdfFrame.src = currentPdfUrl;
         downloadLink.href = currentPdfUrl;
         invoiceDialog.showModal();
     }
@@ -247,7 +182,11 @@
             if (!invoice) return;
             row.dataset.invoicePdf = "true";
             row.tabIndex = 0;
-            row.setAttribute("aria-label", `Abrir factura ${invoice.number} em PDF`);
+            const documentLabel = invoice.documentType === "receipt" ? "recibo" : "factura";
+            const documentNumber = invoice.documentType === "receipt"
+                ? invoice.receiptNumber || invoice.number
+                : invoice.number;
+            row.setAttribute("aria-label", `Abrir ${documentLabel} ${documentNumber} em PDF`);
         });
     }
 
@@ -255,7 +194,7 @@
 
     invoiceRows.addEventListener("click", function (event) {
         const row = event.target.closest("tr[data-invoice-pdf]");
-        if (!row || event.target.closest('input[type="checkbox"]')) return;
+        if (!row || event.target.closest('input[type="checkbox"], .row-menu')) return;
         if (event.target.closest("a")) event.preventDefault();
         openInvoice(row);
     });

@@ -17,6 +17,7 @@
     let clients = [];
     let activeFilter = "all";
     let currentPage = 1;
+    let editingClientId = null;
     let toastTimer;
     const pageSize = 10;
 
@@ -79,7 +80,24 @@
         statusCell.append(status);
 
         const actionsCell = document.createElement("td");
-        actionsCell.textContent = "—";
+        if (window.finoraAuth.user.permissions.includes("clients.manage")) {
+            const buttons = document.createElement("div");
+            buttons.className = "client-row-actions";
+            const editButton = document.createElement("button");
+            editButton.type = "button";
+            editButton.className = "user-edit-button";
+            editButton.dataset.editClient = String(client.id);
+            editButton.textContent = "Editar";
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "user-edit-button is-danger";
+            deleteButton.dataset.deleteClient = String(client.id);
+            deleteButton.textContent = "Eliminar";
+            buttons.append(editButton, deleteButton);
+            actionsCell.append(buttons);
+        } else {
+            actionsCell.textContent = "—";
+        }
         row.append(clientCell, nifCell, contactCell, typeCell, statusCell, actionsCell);
         row.dataset.searchText = [
             client.name, client.email, client.phone, client.taxNumber,
@@ -123,13 +141,59 @@
 
     function openClientDialog() {
         if (!window.finoraAuth.user.permissions.includes("clients.manage")) return;
+        editingClientId = null;
         clientForm.reset();
         clearNifError();
+        document.getElementById("clientDialogTitle").textContent = "Novo cliente";
+        document.querySelector("#clientDialog .dialog-heading p").textContent =
+            "Preencha os dados de identificação e contacto.";
+        saveClientButton.textContent = "Guardar cliente";
         clientDialog.showModal();
         clientName.focus();
     }
 
     document.getElementById("addClientButton").addEventListener("click", openClientDialog);
+    clientRows.addEventListener("click", async (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        const client = clients.find((record) =>
+            record.id === Number(button.dataset.editClient || button.dataset.deleteClient));
+        if (!client) return;
+        if (button.dataset.editClient) {
+            editingClientId = client.id;
+            clientForm.reset();
+            clearNifError();
+            clientName.value = client.name;
+            clientNif.value = client.taxNumber || "";
+            clientType.value = client.type || "Particular";
+            clientStatus.value = client.status || "Activo";
+            clientEmail.value = client.email || "";
+            clientPhone.value = client.phone || "";
+            clientCity.value = client.city || "";
+            clientAddress.value = client.address || "";
+            document.getElementById("clientDialogTitle").textContent = "Editar cliente";
+            document.querySelector("#clientDialog .dialog-heading p").textContent =
+                "Actualize os dados de identificação e contacto deste cliente.";
+            saveClientButton.textContent = "Guardar alterações";
+            clientDialog.showModal();
+            clientName.focus();
+            return;
+        }
+
+        if (!button.dataset.deleteClient
+            || !window.confirm(`Eliminar o cliente ${client.name}? Esta acção só é permitida sem registos associados.`)) {
+            return;
+        }
+        try {
+            await window.finoraApi.request(`/clients/${client.id}`, { method: "DELETE" });
+            clients = clients.filter((record) => record.id !== client.id);
+            updateMetrics();
+            renderClients();
+            showToast("Cliente eliminado.");
+        } catch (error) {
+            showToast(error.message);
+        }
+    });
     document.getElementById("closeClientDialog").addEventListener("click", () => clientDialog.close());
     document.getElementById("cancelClient").addEventListener("click", () => clientDialog.close());
     clientDialog.addEventListener("click", (event) => {
@@ -191,7 +255,8 @@
             await loadClients();
             const taxNumber = normalizeIdentifier(clientNif.value);
             const existingClient = clients.find((client) =>
-                normalizeIdentifier(client.taxNumber || "") === taxNumber);
+                client.id !== editingClientId
+                && normalizeIdentifier(client.taxNumber || "") === taxNumber);
             if (existingClient) {
                 clientNif.setCustomValidity(
                     `Já existe um cliente com este NIF: ${existingClient.name}.`,
@@ -200,25 +265,37 @@
                 return;
             }
 
-            const response = await window.finoraApi.request("/clients", {
-                method: "POST",
-                body: JSON.stringify({
-                    name: clientName.value.trim(),
-                    taxNumber: clientNif.value.trim(),
-                    type: clientType.value,
-                    status: clientStatus.value,
-                    email: clientEmail.value.trim() || null,
-                    phone: clientPhone.value.trim() || null,
-                    city: clientCity.value.trim() || null,
-                    address: clientAddress.value.trim() || null,
-                }),
-            });
-            clients = [response.data, ...clients];
+            const clientData = {
+                name: clientName.value.trim(),
+                taxNumber: clientNif.value.trim(),
+                type: clientType.value,
+                status: clientStatus.value,
+                email: clientEmail.value.trim() || null,
+                phone: clientPhone.value.trim() || null,
+                city: clientCity.value.trim() || null,
+                address: clientAddress.value.trim() || null,
+            };
+            const response = await window.finoraApi.request(
+                editingClientId === null ? "/clients" : `/clients/${editingClientId}`,
+                {
+                    method: editingClientId === null ? "POST" : "PUT",
+                    body: JSON.stringify(clientData),
+                },
+            );
+            if (editingClientId === null) {
+                clients = [response.data, ...clients];
+                showToast("Cliente criado.");
+            } else {
+                clients = clients.map((client) => client.id === editingClientId
+                    ? response.data
+                    : client);
+                showToast("Cliente actualizado.");
+            }
             updateMetrics();
             renderClients();
             clientDialog.close();
             clientForm.reset();
-            showToast("Cliente criado.");
+            editingClientId = null;
         } catch (error) {
             if (error.code === "duplicate_client") {
                 clientNif.setCustomValidity("Já existe um cliente com este NIF.");
